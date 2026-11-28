@@ -123,9 +123,13 @@
 
      페이지가 자기 이력 칸 이름을 미리 알려준다 —
          window.STORE_LOG_FIELDS = ['thisWeek', 'nextWeek', 'due'];
-     한 항목의 모양: { id, text, at, by }  (at = 기입 시각, by = 작성자 이니셜) */
+     한 항목의 모양: { id, text, at, by, seq }
+     (at = 기입 시각, by = 작성자 이니셜, seq = 손으로 바꾼 줄 순서 — 없으면 at으로 정렬) */
   const LOG_FIELDS = Array.isArray(global.STORE_LOG_FIELDS) ? global.STORE_LOG_FIELDS : [];
 
+  // seq가 있으면 그걸로, 없으면 at(기입 시각)으로 정렬한다 — 손으로 순서를 바꿔도
+  // 다른 기기와 동기화될 때 날짜 기준으로 되돌아가지 않도록.
+  function logSeq(e) { return (typeof e.seq === 'number') ? e.seq : (Date.parse(e.at || '') || 0); }
   function unionLogs(a, b) {
     const m = new Map();
     [...(a || []), ...(b || [])].forEach(e => {
@@ -134,7 +138,7 @@
       if (!prev || (e.at || '') > (prev.at || '')) m.set(e.id, e);
     });
     // 최신이 위로
-    return [...m.values()].sort((x, y) => (y.at || '').localeCompare(x.at || ''));
+    return [...m.values()].sort((x, y) => logSeq(y) - logSeq(x));
   }
 
   /* 같은 행이 양쪽에 있을 때. 보통 칸은 updatedAt이 최신인 쪽을 쓰고,
@@ -486,8 +490,45 @@
       commit('기록 삭제', rowLabel(r) + ' › ' + field + (gone ? ': ' + gone.text : ''), before);
       return true;
     },
+    // 펼친 칸에서 줄 내용을 바로 고칠 때. 기입 시각/작성자도 "지금 고친 것"으로 새로 찍는다.
+    editLogText(rowId, field, entryId, text) {
+      const r = Store.get(rowId);
+      if (!r) return false;
+      const t = String(text == null ? '' : text).trim();
+      if (!t) return false;
+      const list = r[field] || [];
+      const e = list.find(x => x.id === entryId);
+      if (!e || e.text === t) return false;
+      const before = snapshotRows();
+      e.text = t; e.at = nowISO(); e.by = Store.initials();
+      r.updatedAt = nowISO();
+      commit('기록 수정', rowLabel(r) + ' › ' + field + ': ' + t, before);
+      return true;
+    },
+    // 펼친 칸에서 줄을 드래그해 순서를 바꿀 때. orderedIds = 바뀐 순서대로 늘어놓은 id 목록.
+    // 기입 시각/작성자는 그대로 두고, 화면 순서를 그대로 굳히는 seq만 새로 매긴다.
+    reorderLog(rowId, field, orderedIds) {
+      const r = Store.get(rowId);
+      if (!r) return false;
+      const list = r[field] || [];
+      const byId = new Map(list.map(e => [e.id, e]));
+      const next = orderedIds.map(id => byId.get(id)).filter(Boolean);
+      list.forEach(e => { if (!next.includes(e)) next.push(e); });   // 놓친 줄은 끝에 붙여 잃지 않는다
+      const base = Date.now();
+      next.forEach((e, i) => { e.seq = base - i; });
+      const before = snapshotRows();
+      r[field] = next;
+      r.updatedAt = nowISO();
+      commit('기록 순서 변경', rowLabel(r) + ' › ' + field, before);
+      return true;
+    },
     // 칸에 보여줄 가장 최근 한 줄
-    latestLog(row, field) { return (row && (row[field] || [])[0]) || null; },
+    // 표에는 항상 "가장 최근에 쓴 줄"을 보여준다 — 손으로 순서를 바꿔 맨 위에 와 있는 줄과는 별개.
+    latestLog(row, field) {
+      const list = (row && row[field]) || [];
+      if (!list.length) return null;
+      return list.reduce((a, b) => ((b.at || '') > (a.at || '')) ? b : a);
+    },
     logCount(row, field) { return ((row && row[field]) || []).length; },
 
     /* 작성자 이니셜 — 기존 앱(index.html)과 같은 키를 쓴다.

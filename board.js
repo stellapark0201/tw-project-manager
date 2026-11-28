@@ -112,6 +112,7 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
   .icon-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text-secondary); }
   .icon-btn:disabled { opacity: 0.35; cursor: default; }
   .icon-btn .n { font-size: 12px; font-weight: 600; }
+  .icon-btn .lbl { font-size: 11.5px; font-weight: 600; margin-left: 1px; }
   .icon-btn.del { color: var(--red); }
   .icon-btn.del:hover:not(:disabled) { background: var(--red-light); color: var(--red); }
 
@@ -206,16 +207,46 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
     background: var(--surface-2); border: 1px solid var(--border);
     border-radius: 8px; padding: 0 5px; flex-shrink: 0;
   }
-  /* 펼침 모드 — 맨 위 한 줄 대신 쌓인 기록 전부를 칸 안에 그대로 보여준다 */
-  .log-cell.expanded { align-items: flex-start; height: auto; white-space: normal; }
-  .log-cell.expanded .log-lines { display: flex; flex-direction: column; gap: 5px; width: 100%; }
-  .log-cell.expanded .log-lines .ln { display: flex; gap: 8px; align-items: baseline; }
-  .log-cell.expanded .log-lines .ln:first-child .t { font-weight: 600; }
-  .log-cell.expanded .log-lines .ln .t { flex: 1; min-width: 0; white-space: normal; word-break: break-word; }
+  /* 펼침 모드 — 맨 위 한 줄 대신 쌓인 기록 전부를 칸 안에 그대로 보여주고, 그 자리에서 고친다 */
+  .log-cell.expanded { align-items: flex-start; height: auto; white-space: normal; cursor: default; }
+  .log-cell.expanded .log-lines { display: flex; flex-direction: column; gap: 1px; width: 100%; }
+  .log-cell.expanded .log-lines .ln {
+    display: flex; gap: 6px; align-items: baseline; border-radius: 4px; padding: 2px 3px; margin: 0 -3px;
+  }
+  .log-cell.expanded .log-lines .ln:hover { background: var(--surface-2); }
+  .log-cell.expanded .log-lines .ln.dragging { opacity: 0.35; }
+  .log-cell.expanded .log-lines .ln.drop-above { box-shadow: inset 0 2px 0 0 var(--accent); }
+  .log-cell.expanded .log-lines .ln.drop-below { box-shadow: inset 0 -2px 0 0 var(--accent); }
+  .log-cell.expanded .log-lines .ln.latest .t { font-weight: 600; }
+  .log-cell.expanded .log-lines .ln .lh {
+    cursor: grab; color: var(--border); font-size: 12px; line-height: 1.7; flex-shrink: 0; user-select: none;
+  }
+  .log-cell.expanded .log-lines .ln:hover .lh { color: var(--text-muted); }
+  .log-cell.expanded .log-lines .ln .t {
+    flex: 1; min-width: 0; white-space: normal; word-break: break-word; outline: none;
+    border-radius: 3px; cursor: text;
+  }
+  .log-cell.expanded .log-lines .ln .t:focus { background: #fff; box-shadow: 0 0 0 1px var(--accent); }
   .log-cell.expanded .log-lines .ln .meta { font-size: 10px; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+  .log-cell.expanded .log-lines .ln .del {
+    background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: 13px;
+    line-height: 1.7; padding: 0 1px; flex-shrink: 0; opacity: 0; transition: opacity 0.1s;
+  }
+  .log-cell.expanded .log-lines .ln:hover .del { opacity: 1; }
+  .log-cell.expanded .log-lines .ln .del:hover { color: var(--red); }
+  .log-cell.expanded .log-lines .ln-add {
+    font-size: 11.5px; color: var(--text-muted); cursor: pointer; padding: 3px 3px 1px 21px;
+  }
+  .log-cell.expanded .log-lines .ln-add:hover { color: var(--accent); }
 
-  .row-chev { font-size: 10px; }
-  .icon-btn.expand-on { color: var(--accent); background: var(--accent-light); }
+  /* 꺾쇠 화살표 하나로 통일 — 동그라미 배경 없이, 로그 칸 안/툴바에 그대로 쓴다 */
+  .log-chev {
+    font-size: 15px; color: var(--text-muted); flex-shrink: 0; align-self: center;
+    padding: 0 1px; line-height: 1;
+  }
+  .log-cell:hover .log-chev { color: var(--accent); }
+  .log-cell.expanded .log-chev { align-self: flex-start; margin-top: 1px; }
+  #expandAllBtn .chev { font-size: 15px; }
 
   /* 표 맨 아래 ＋ 한 줄 */
   .add-row td { text-align: left; padding: 0; }
@@ -476,7 +507,7 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
   <div class="tool-row">
     <p class="label">__LABEL__</p>
     <button class="icon-btn" id="expandAllBtn" onclick="toggleAllExpand()" title="전체 펼침 — 쌓인 기록을 한 페이지에서 다 보기">
-      <span id="expandAllIcon"></span>
+      <span class="chev closed" id="expandAllChev">▾</span><span class="lbl">펼침</span>
     </button>
     <button class="icon-btn" onclick="openHistory()" title="수정 이력">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>
@@ -501,7 +532,7 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
   <div class="table-wrap">
     <table>
       <colgroup>
-        <col style="width:130px" /><col style="width:24%" /><col style="width:62px" />
+        <col style="width:112px" /><col style="width:24%" /><col style="width:62px" />
         <col /><col /><col style="width:128px" />
       </colgroup>
       <thead>
@@ -608,7 +639,6 @@ const LOGS = [
   { key: 'due',      label: 'Due date'  }
 ];
 const SVG_GLASS  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
-const SVG_EXPAND = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 13 12 18 17 13"/><polyline points="7 11 12 6 17 11"/></svg>';
 const SVG_RESTORE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="5" rx="1"/><path d="M4 9v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M12 18v-6"/><polyline points="9 15 12 12 15 15"/></svg>';
 const SVG_PURGE   = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M9 6V4h6v2"/><line x1="10" y1="11" x2="14" y2="17"/><line x1="14" y1="11" x2="10" y2="17"/></svg>';
 const SVG_TRASH  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>';
@@ -684,8 +714,6 @@ function leadHTML(r) {
   const refForMemo = Store.linked(r);
   const hasMemo = ((refForMemo ? refForMemo.checklistNotes : r.memo) || '').trim() !== '';
   return '<div class="lead">' +
-    '<button class="chev row-chev' + (isRowExpanded(r.id) ? '' : ' closed') + '" title="이 줄 기록 펼침/접기"' +
-      ' onclick="toggleRowExpand(event,\'' + r.id + '\')">▾</button>' +
     '<span class="drag-handle" draggable="true" title="드래그해서 순서 변경"' +
       ' ondragstart="dragStart(event,\'' + r.id + '\')" ondragend="dragEnd()">⠿</span>' +
     '<input type="checkbox" ' + (selected.has(r.id) ? 'checked' : '') +
@@ -713,18 +741,42 @@ function taskCellHTML(r) {
     badgesHTML(r) +
     (ref && ref.bu ? '<span class="bu">' + esc(ref.bu) + '</span>' : '') + '</div>';
 }
+function logChevHTML(r) {
+  return '<button class="chev log-chev' + (isRowExpanded(r.id) ? '' : ' closed') + '" title="이 줄 기록 펼침/접기"' +
+    ' onclick="toggleRowExpand(event,\'' + r.id + '\')">▾</button>';
+}
+// 펼친 칸 한 줄 — 텍스트는 그 자리에서 바로 고치고, ⠿로 드래그해 순서를 바꾸고, ×로 지운다.
+// isLatest면 "표에는 이 줄이 보입니다" 표시 — 순서를 바꿔도 접힌 표는 날짜 기준 최신 줄을 보여주므로.
+function logLineHTML(r, field, e, isLatest) {
+  return '<div class="ln' + (isLatest ? ' latest' : '') + '" data-id="' + e.id + '"' +
+    (isLatest ? ' title="표(접힌 상태)에는 이 줄이 보입니다"' : '') +
+    ' ondragover="logLineDragOver(event,\'' + r.id + '\',\'' + field + '\')" ondragleave="logLineDragLeave(event)"' +
+    ' ondrop="logLineDrop(event,\'' + r.id + '\',\'' + field + '\',\'' + e.id + '\')">' +
+    '<span class="lh" draggable="true" title="드래그해서 순서 변경"' +
+      ' ondragstart="logLineDragStart(event,\'' + r.id + '\',\'' + field + '\',\'' + e.id + '\')"' +
+      ' ondragend="logLineDragEnd()">⠿</span>' +
+    '<div class="t" contenteditable="plaintext-only" spellcheck="false" data-orig="' + esc(e.text) + '"' +
+      ' onclick="event.stopPropagation()"' +
+      ' onblur="saveLogText(\'' + r.id + '\',\'' + field + '\',\'' + e.id + '\',this)"' +
+      ' onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}' +
+        'if(event.key===\'Escape\'){this.textContent=this.dataset.orig;this.blur();}">' + esc(e.text) + '</div>' +
+    '<span class="meta">' + shortTs(e.at).slice(0, 5) + (e.by ? ' · ' + esc(e.by) : '') + '</span>' +
+    '<button class="del" title="이 줄 삭제" onclick="event.stopPropagation();deleteLogLine(\'' + r.id + '\',\'' + field + '\',\'' + e.id + '\')">×</button>' +
+    '</div>';
+}
 function logCellHTML(r, field) {
   const list = r[field] || [];
-  if (isRowExpanded(r.id) && list.length) {
-    return '<div class="log-cell expanded" onclick="openLog(event,\'' + r.id + '\',\'' + field + '\')">' +
-      '<div class="log-lines">' + list.map(e =>
-        '<div class="ln"><span class="t">' + esc(e.text) + '</span>' +
-        '<span class="meta">' + shortTs(e.at).slice(0, 5) + (e.by ? ' · ' + esc(e.by) : '') + '</span></div>'
-      ).join('') + '</div></div>';
-  }
   const top = Store.latestLog(r, field);
+  if (isRowExpanded(r.id) && list.length) {
+    return '<div class="log-cell expanded">' +
+      logChevHTML(r) +
+      '<div class="log-lines">' + list.map(e => logLineHTML(r, field, e, !!(top && top.id === e.id))).join('') +
+      '<div class="ln-add" onclick="openLog(event,\'' + r.id + '\',\'' + field + '\')">+ 입력</div>' +
+      '</div></div>';
+  }
   const n = Store.logCount(r, field);
   return '<div class="log-cell" onclick="openLog(event,\'' + r.id + '\',\'' + field + '\')">' +
+    logChevHTML(r) +
     '<span class="txt' + (top ? '' : ' none') + '">' + (top ? esc(top.text) : '') + '</span>' +
     (n > 1 ? '<span class="cnt">' + n + '</span>' : '') + '</div>';
 }
@@ -735,6 +787,58 @@ function toggleRowExpand(ev, id) {
   render();
 }
 function toggleAllExpand() { allExpanded = !allExpanded; render(); }
+
+function saveLogText(rowId, field, entryId, el) {
+  Store.editLogText(rowId, field, entryId, el.textContent);
+}
+function deleteLogLine(rowId, field, entryId) {
+  Store.removeLog(rowId, field, entryId);
+}
+
+/* ── 펼친 칸 안에서 줄 드래그 ── 행 드래그(dragStart 등)와 같은 모양이지만
+   칸 하나의 줄 목록 안에서만 움직이고, 행 쪽 드래그로 번지지 않게 stopPropagation. */
+let logDragFrom = null;
+function logLineDragStart(ev, rowId, field, entryId) {
+  ev.stopPropagation();
+  logDragFrom = { rowId: rowId, field: field, entryId: entryId };
+  ev.dataTransfer.effectAllowed = 'move';
+  try { ev.dataTransfer.setData('text/plain', entryId); } catch (e) {}
+  const ln = ev.currentTarget.closest('.ln');
+  if (ln) ln.classList.add('dragging');
+}
+function logLineDragEnd(ev) {
+  if (ev) ev.stopPropagation();
+  logDragFrom = null;
+  document.querySelectorAll('.ln').forEach(el => el.classList.remove('dragging', 'drop-above', 'drop-below'));
+}
+function logLineDragOver(ev, rowId, field) {
+  if (!logDragFrom || logDragFrom.rowId !== rowId || logDragFrom.field !== field) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const el = ev.currentTarget;
+  const r = el.getBoundingClientRect();
+  const below = (ev.clientY - r.top) > r.height / 2;
+  el.classList.toggle('drop-below', below);
+  el.classList.toggle('drop-above', !below);
+}
+function logLineDragLeave(ev) { ev.currentTarget.classList.remove('drop-above', 'drop-below'); ev.stopPropagation(); }
+function logLineDrop(ev, rowId, field, targetEntryId) {
+  ev.preventDefault(); ev.stopPropagation();
+  const el = ev.currentTarget;
+  const below = el.classList.contains('drop-below');
+  el.classList.remove('drop-above', 'drop-below');
+  const from = logDragFrom;
+  logDragFrom = null;
+  if (!from || from.rowId !== rowId || from.field !== field || from.entryId === targetEntryId) return;
+  const r = Store.get(rowId);
+  const ids = ((r && r[field]) || []).map(e => e.id);
+  const fi = ids.indexOf(from.entryId);
+  if (fi === -1) return;
+  ids.splice(fi, 1);
+  const ti = ids.indexOf(targetEntryId);
+  if (ti === -1) return;
+  ids.splice(below ? ti + 1 : ti, 0, from.entryId);
+  Store.reorderLog(rowId, field, ids);
+}
 
 function render() {
   const list = visibleRows();
@@ -754,7 +858,7 @@ function render() {
   $('tbody').innerHTML = rowsHTML +
     '<tr class="add-row"><td colspan="6"><button class="btn-add-row" onclick="addRow()" title="새 줄 추가">＋</button></td></tr>';
 
-  $('expandAllBtn').classList.toggle('expand-on', allExpanded);
+  $('expandAllChev').classList.toggle('closed', !allExpanded);
   $('emptyMsg').style.display = list.length ? 'none' : '';
   const total = Store.count();
   $('countMsg').textContent = list.length === total ? total + '개' : list.length + '개 표시 / 전체 ' + total + '개';
@@ -1066,7 +1170,6 @@ function toggleDeleted() {
 function headLeadHTML(hideAll) {
   const ghost = s => '<span style="visibility:hidden;pointer-events:none;">' + s + '</span>';
   return '<div class="lead"' + (hideAll ? ' style="visibility:hidden"' : '') + '>' +
-    ghost('<button class="chev">▾</button>') +
     ghost('<span class="drag-handle">⠱</span>') +
     '<input type="checkbox" id="' + (hideAll ? 'chkAllGhost' : 'chkAll') + '"' +
       (hideAll ? ' disabled' : ' onclick="headerCheck(this)" title="보이는 행 전체 선택/해제"') + ' />' +
@@ -1535,7 +1638,6 @@ Store.on('status', (text, tone) => {
 
 window.addEventListener('DOMContentLoaded', () => {
   $('docPath').textContent = Store.DOC_PATH;
-  $('expandAllIcon').innerHTML = SVG_EXPAND;
   $('capIcon').innerHTML = SVG_CAM;
   $('reqIcon').innerHTML = SVG_MAIL;
   $('reqHeadIcon').innerHTML = SVG_MAIL;
