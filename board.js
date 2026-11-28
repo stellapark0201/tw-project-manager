@@ -239,14 +239,20 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
   }
   .log-cell.expanded .log-lines .ln-add:hover { color: var(--accent); }
 
-  /* 꺾쇠 화살표 하나로 통일 — 동그라미 배경 없이, 로그 칸 안/툴바에 그대로 쓴다 */
-  .log-chev {
-    font-size: 15px; color: var(--text-muted); flex-shrink: 0; align-self: center;
-    padding: 0 1px; line-height: 1;
+  /* Project Manager(index.html)의 접기/펼치기 버튼과 동일한 모양·크기 — 로그 칸 안/툴바에 그대로 쓴다 */
+  .toggle-chevron-btn {
+    width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0;
+    background: var(--accent); border: 1px solid var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; padding: 0; transition: background 0.15s, color 0.15s, border-color 0.15s;
   }
-  .log-cell:hover .log-chev { color: var(--accent); }
+  .toggle-chevron-btn:hover { opacity: 0.85; }
+  .toggle-chevron-btn svg { transition: transform 0.2s; }
+  .toggle-chevron-btn.is-collapsed {
+    background: var(--surface-2); border-color: var(--border); color: var(--text-muted);
+  }
+  .toggle-chevron-btn.is-collapsed svg { transform: rotate(180deg); }
   .log-cell.expanded .log-chev { align-self: flex-start; margin-top: 1px; }
-  #expandAllBtn .chev { font-size: 15px; }
 
   /* 표 맨 아래 ＋ 한 줄 */
   .add-row td { text-align: left; padding: 0; }
@@ -507,7 +513,7 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
   <div class="tool-row">
     <p class="label">__LABEL__</p>
     <button class="icon-btn" id="expandAllBtn" onclick="toggleAllExpand()" title="전체 펼침 — 쌓인 기록을 한 페이지에서 다 보기">
-      <span class="chev closed" id="expandAllChev">▾</span><span class="lbl">펼침</span>
+      <span class="toggle-chevron-btn is-collapsed" id="expandAllChev"><span id="expandAllChevSvg"></span></span><span class="lbl">펼침</span>
     </button>
     <button class="icon-btn" onclick="openHistory()" title="수정 이력">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>
@@ -639,6 +645,8 @@ const LOGS = [
   { key: 'due',      label: 'Due date'  }
 ];
 const SVG_GLASS  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+// Project Manager(index.html)의 .toggle-chevron-btn과 똑같은 아이콘
+const SVG_CHEV   = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>';
 const SVG_RESTORE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="5" rx="1"/><path d="M4 9v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M12 18v-6"/><polyline points="9 15 12 12 15 15"/></svg>';
 const SVG_PURGE   = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M9 6V4h6v2"/><line x1="10" y1="11" x2="14" y2="17"/><line x1="14" y1="11" x2="10" y2="17"/></svg>';
 const SVG_TRASH  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>';
@@ -742,8 +750,8 @@ function taskCellHTML(r) {
     (ref && ref.bu ? '<span class="bu">' + esc(ref.bu) + '</span>' : '') + '</div>';
 }
 function logChevHTML(r) {
-  return '<button class="chev log-chev' + (isRowExpanded(r.id) ? '' : ' closed') + '" title="이 줄 기록 펼침/접기"' +
-    ' onclick="toggleRowExpand(event,\'' + r.id + '\')">▾</button>';
+  return '<button class="toggle-chevron-btn log-chev' + (isRowExpanded(r.id) ? '' : ' is-collapsed') + '" title="이 줄 기록 펼침/접기"' +
+    ' onclick="toggleRowExpand(event,\'' + r.id + '\')">' + SVG_CHEV + '</button>';
 }
 // 펼친 칸 한 줄 — 텍스트는 그 자리에서 바로 고치고, ⠿로 드래그해 순서를 바꾸고, ×로 지운다.
 // isLatest면 "표에는 이 줄이 보입니다" 표시 — 순서를 바꿔도 접힌 표는 날짜 기준 최신 줄을 보여주므로.
@@ -858,7 +866,7 @@ function render() {
   $('tbody').innerHTML = rowsHTML +
     '<tr class="add-row"><td colspan="6"><button class="btn-add-row" onclick="addRow()" title="새 줄 추가">＋</button></td></tr>';
 
-  $('expandAllChev').classList.toggle('closed', !allExpanded);
+  $('expandAllChev').classList.toggle('is-collapsed', !allExpanded);
   $('emptyMsg').style.display = list.length ? 'none' : '';
   const total = Store.count();
   $('countMsg').textContent = list.length === total ? total + '개' : list.length + '개 표시 / 전체 ' + total + '개';
@@ -1638,6 +1646,7 @@ Store.on('status', (text, tone) => {
 
 window.addEventListener('DOMContentLoaded', () => {
   $('docPath').textContent = Store.DOC_PATH;
+  $('expandAllChevSvg').innerHTML = SVG_CHEV;
   $('capIcon').innerHTML = SVG_CAM;
   $('reqIcon').innerHTML = SVG_MAIL;
   $('reqHeadIcon').innerHTML = SVG_MAIL;
