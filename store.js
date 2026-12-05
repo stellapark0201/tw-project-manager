@@ -285,6 +285,9 @@
         purpose: p.purpose || '',
         targetDate: p.targetDate || '',
         releaseDate: p.releaseDate || '',
+        // ON HOLD/deprioritized — 기존 앱에서 흐려진 프로젝트는 이 보드의 같은 이름 Task도 흐리게 보여주려고 읽는다
+        onHold: !!p.onHold,
+        deprioritized: !!p.deprioritized,
         // 체크리스트 — 기존 앱의 돋보기/상세/메모와 같은 것을 보여주기 위해 같이 읽는다
         checks: p.checks || {},
         customItems: p.customItems || null,

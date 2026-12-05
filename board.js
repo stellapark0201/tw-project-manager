@@ -175,6 +175,8 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
   .btn-icon.muted { color: var(--text-muted); }
   .btn-icon.muted:hover { color: var(--accent); }
   .btn-icon.has-memo { color: #f59e0b; }
+  .btn-icon.del { color: var(--red); }
+  .btn-icon.del:hover { background: var(--red-light); color: var(--red); }
 
   .cell-input {
     font-family: inherit; font-size: 12.5px; color: inherit; width: 100%;
@@ -253,6 +255,10 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
   }
   .toggle-chevron-btn.is-collapsed svg { transform: rotate(180deg); }
   .log-cell.expanded .log-chev { align-self: flex-start; margin-top: 1px; }
+  /* 헤더의 전체 펼침 — This Week 칸 제목 옆에 바로 둔다 */
+  .th-expand { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .th-expand .toggle-chevron-btn { background: #fff; border-color: #fff; color: var(--navy); }
+  .th-expand .toggle-chevron-btn.is-collapsed { background: transparent; border-color: rgba(255,255,255,0.5); color: #fff; }
 
   /* 표 맨 아래 ＋ 한 줄 */
   .add-row td { text-align: left; padding: 0; }
@@ -437,6 +443,72 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
   }
   .side input:focus, .side select:focus, .side textarea:focus { outline: none; border-color: var(--accent); }
   .side textarea { resize: vertical; min-height: 90px; }
+  /* 연결된 프로젝트 — 검색 가능한 콤보 (네이티브 select는 항목이 많아지면 찾기 힘들어서) */
+  .combo { position: relative; }
+  .combo-list {
+    display: none; position: absolute; left: 0; right: 0; top: 100%; margin-top: 2px; z-index: 60;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 5px;
+    max-height: 240px; overflow-y: auto; box-shadow: var(--shadow-lg);
+  }
+  .combo-group { font-size: 10px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--text-muted); padding: 7px 10px 3px; }
+  .combo-opt { font-size: 13px; padding: 6px 10px; cursor: pointer; }
+  .combo-opt:hover { background: var(--accent-light); }
+  .combo-opt-none { color: var(--text-muted); border-bottom: 1px solid var(--border-subtle); margin-bottom: 2px; }
+  .combo-bu { font-size: 11px; color: var(--text-muted); }
+  .combo-empty { font-size: 12.5px; color: var(--text-muted); padding: 10px; text-align: center; }
+  /* 메모 리치 에디터 — memo-editor.js의 .ne-btn 등과 짝을 이루는 테두리/칸 모양만 여기서 잡는다 */
+  .ne-toolbar {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 1px; padding: 4px 6px;
+    border: 1px solid var(--border); border-bottom: none; border-radius: 5px 5px 0 0; background: var(--surface-2);
+  }
+  .ne-sep { width: 1px; height: 16px; background: var(--border); margin: 0 4px; }
+  .ne-editor {
+    min-height: 90px; max-height: 280px; overflow-y: auto; padding: 8px 9px; font-size: 13px; line-height: 1.6;
+    border: 1px solid var(--border); border-radius: 0 0 5px 5px; background: var(--surface); outline: none;
+  }
+  .ne-editor:focus { border-color: var(--accent); }
+  .ne-editor:empty::before { content: attr(data-placeholder); color: var(--text-muted); }
+
+  /* 통합 보기 — Task 이름 옆 아이콘. TW Project Manager 체크리스트(연결된 경우) + 이 보드의 기록을 한 화면에 */
+  .combined-modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    align-items: center; justify-content: center; z-index: 1000;
+  }
+  .combined-modal-overlay.open { display: flex; }
+  .combined-modal {
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+    width: 760px; max-width: 95%; max-height: 88vh; overflow-y: auto; padding: 22px 26px;
+  }
+  .combined-modal h2 { margin: 0 0 2px; font-size: 17px; font-weight: 600; color: var(--text-primary); }
+  .combined-modal .sub { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+  .combined-modal .section-title {
+    display: flex; align-items: center; color: var(--text-muted);
+    margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); cursor: default;
+  }
+  .combined-modal .cv-stage { margin-bottom: 10px; }
+  .combined-modal .cv-stage-head { font-size: 12.5px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
+  .combined-modal .cv-stage-count { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+  .combined-modal .cv-item { font-size: 13px; color: var(--text-muted); padding: 1px 0 1px 4px; }
+  .combined-modal .cv-item.done { color: var(--text-primary); }
+  .combined-modal .cv-field { margin-bottom: 10px; }
+  .combined-modal .cv-field label {
+    font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px;
+    display: block; margin-bottom: 3px;
+  }
+  .combined-modal .cv-line { font-size: 13px; color: var(--text-primary); padding: 2px 0; }
+  .combined-modal .cv-meta { font-size: 10.5px; color: var(--text-muted); margin-left: 7px; }
+  .combined-modal .cv-empty { color: var(--text-muted); font-size: 13px; padding: 14px 0; text-align: center; }
+  /* 메모는 저장된 서식 있는 HTML을 그대로 보여준다 — 읽기 전용이라 클릭해도 아무 것도 안 되게 막는다
+     (저장된 메모 안에 "항목 삭제" × 버튼이 들어 있을 수 있어, 그게 여기서 눌려 실제 데이터가 지워지면 안 되므로) */
+  .cv-memo-content { pointer-events: none; }
+  .cv-memo-content h3 { font-size: 14px; font-weight: 600; margin: 10px 0 4px; color: var(--text-primary); }
+  .cv-memo-content p { margin: 2px 0; font-size: 13px; }
+  .cv-memo-content ul, .cv-memo-content ol { margin: 4px 0 4px 20px; font-size: 13px; }
+  .cv-memo-content .note-entry-header {
+    display: flex; align-items: center; gap: 7px; margin: 12px 0 4px;
+    padding: 5px 10px; background: var(--surface-2); border-radius: 6px;
+  }
+  .cv-memo-content .note-entry-header:first-child { margin-top: 0; }
   .panel-head { display: flex; align-items: flex-start; gap: 8px; }
   .panel-close {
     background: none; border: none; cursor: pointer; color: var(--text-muted);
@@ -512,9 +584,6 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
   <!-- 아이콘 줄 -->
   <div class="tool-row">
     <p class="label">__LABEL__</p>
-    <button class="icon-btn" id="expandAllBtn" onclick="toggleAllExpand()" title="전체 펼침 — 쌓인 기록을 한 페이지에서 다 보기">
-      <span class="toggle-chevron-btn is-collapsed" id="expandAllChev"><span id="expandAllChevSvg"></span></span><span class="lbl">펼침</span>
-    </button>
     <button class="icon-btn" onclick="openHistory()" title="수정 이력">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>
     </button>
@@ -544,7 +613,10 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
       <thead>
         <tr>
           <th><div class="lead" id="headLead"></div></th>
-          <th>Task</th><th>주담당</th><th>This Week</th><th>Next Week</th><th>Due date</th>
+          <th>Task</th><th>주담당</th>
+          <th><span class="th-expand"><span>This Week</span><button class="toggle-chevron-btn is-collapsed expandAllChev" data-field="thisWeek" onclick="toggleColumnExpand('thisWeek')" title="This Week 칸 전체 펼침/접기"><span class="expandAllChevSvg"></span></button></span></th>
+          <th><span class="th-expand"><span>Next Week</span><button class="toggle-chevron-btn is-collapsed expandAllChev" data-field="nextWeek" onclick="toggleColumnExpand('nextWeek')" title="Next Week 칸 전체 펼침/접기"><span class="expandAllChevSvg"></span></button></span></th>
+          <th><span class="th-expand"><span>Due date</span><button class="toggle-chevron-btn is-collapsed expandAllChev" data-field="due" onclick="toggleColumnExpand('due')" title="Due date 칸 전체 펼침/접기"><span class="expandAllChevSvg"></span></button></span></th>
         </tr>
       </thead>
       <tbody id="tbody"></tbody>
@@ -587,7 +659,12 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
   </div>
   <div class="field">
     <label>연결된 프로젝트 (기존 앱에서 가져옴)</label>
-    <select id="pProject"></select>
+    <div class="combo" id="pProjectCombo">
+      <input id="pProjectInput" class="cell-input" placeholder="검색해서 선택 — 비우면 연결 없음" autocomplete="off"
+        oninput="renderProjectOptions(this.value)" onfocus="this.select();openProjectDropdown()"
+        onkeydown="projectInputKeydown(event)" />
+      <div class="combo-list" id="pProjectList"></div>
+    </div>
     <div class="ref-info" id="pRefInfo"></div>
   </div>
   <div class="field"><label>Task 이름 (연결을 안 했을 때 쓰입니다)</label><input id="pName" /></div>
@@ -596,8 +673,52 @@ const BOARD_LABEL = window.BOARD_LABEL || BOARD_TITLE;
     <div class="row-toggle"><input type="checkbox" id="pHot" /><label for="pHot" style="color:var(--crimson);font-weight:600;">강조 (빨간 줄)</label></div>
     <div class="row-toggle"><input type="checkbox" id="pNew" /><label for="pNew">NEW 표시</label></div>
   </div>
-  <div class="field"><label>메모</label><textarea id="pMemo" placeholder="자유롭게 입력하세요"></textarea></div>
+  <div class="field">
+    <label>메모</label>
+    <div class="ne-toolbar">
+      <button onclick="nfmt('bold',null,'pMemoEditor')" title="굵게" class="ne-btn"><b style="font-size:13px;">B</b></button>
+      <button onclick="nfmt('italic',null,'pMemoEditor')" title="기울임" class="ne-btn"><i style="font-size:13px;">I</i></button>
+      <button onclick="nfmt('underline',null,'pMemoEditor')" title="밑줄" class="ne-btn"><u style="font-size:13px;">U</u></button>
+      <button onclick="nfmt('strikeThrough',null,'pMemoEditor')" title="취소선" class="ne-btn"><s style="font-size:13px;">S</s></button>
+      <div class="ne-sep"></div>
+      <button onclick="nfmt('insertUnorderedList',null,'pMemoEditor')" title="글머리 기호" class="ne-btn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4" cy="6" r="1.5" fill="currentColor"/><circle cx="4" cy="12" r="1.5" fill="currentColor"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/></svg>
+      </button>
+      <div class="ne-sep"></div>
+      <button onclick="nfmt('hiliteColor','#fef9c3','pMemoEditor')" title="노란 하이라이트" class="ne-btn ne-color" style="--nc:#fef9c3;"></button>
+      <button onclick="nfmt('hiliteColor','#dcfce7','pMemoEditor')" title="초록 하이라이트" class="ne-btn ne-color" style="--nc:#dcfce7;"></button>
+      <button onclick="nfmt('hiliteColor','#dbeafe','pMemoEditor')" title="파란 하이라이트" class="ne-btn ne-color" style="--nc:#dbeafe;"></button>
+      <button onclick="nfmt('removeFormat',null,'pMemoEditor')" title="서식 제거" class="ne-btn" style="font-size:11px;">Tx</button>
+      <div class="ne-sep"></div>
+      <button onclick="clearNoteEditor(openId,'pMemoEditor')" title="전체 지우기" class="ne-btn" style="color:#ef4444;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+      </button>
+    </div>
+    <div id="pMemoEditor" class="ne-editor" contenteditable="true" data-placeholder="자유롭게 입력하세요"
+      onblur="if(openId)saveChecklistNotes(openId,'pMemoEditor')" onkeydown="handleNoteEditorDeleteKey(event)"></div>
+    <button class="icon-btn" id="pMemoAddBtn" style="display:none;margin-top:4px;" onclick="insertPMemoEntry()" title="새 항목 추가 (커서 위치에 삽입)">＋</button>
+  </div>
   <div class="panel-foot"><button class="btn danger" onclick="deleteCurrent()">이 Task 삭제</button></div>
+</div>
+
+<!-- 통합 보기 — Task 이름 옆 아이콘으로 연다. 연결된 프로젝트의 TW Project Manager 표 정보 + 메모 +
+     이 보드의 기록을 먼저 보여주고, 체크리스트(읽기 전용, Store.refs()에 이미 와 있는
+     checks/customStages/customItems로 그린다)는 맨 아래에 둔다. -->
+<div class="combined-modal-overlay" id="combinedViewOverlay">
+  <div class="combined-modal">
+    <div class="panel-head">
+      <div><h2 id="cvTitle">Task</h2><div class="sub" id="cvSub"></div></div>
+      <button class="panel-close" onclick="closeCombinedView()" title="닫기">×</button>
+    </div>
+    <div class="section-title" title="TW Project Manager"><span id="cvIconTwpm"></span></div>
+    <div id="cvFields"></div>
+    <div class="section-title" title="메모"><span id="cvIconMemo"></span></div>
+    <div id="cvMemo" class="cv-memo-content"></div>
+    <div class="section-title" title="Activity Update"><span id="cvIconActivity"></span></div>
+    <div id="cvLogs"></div>
+    <div class="section-title" title="Checklist"><span id="cvIconChecklist"></span></div>
+    <div id="cvChecklist"></div>
+  </div>
 </div>
 
 <!-- Request — 기존 앱과 같은 모양의 떠 있는 패널 -->
@@ -644,17 +765,104 @@ const LOGS = [
   { key: 'nextWeek', label: 'Next Week' },
   { key: 'due',      label: 'Due date'  }
 ];
-const SVG_GLASS  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+
+/* ── 통합 보기 ──────────────────────────────────────────────────────
+   index.html의 기본 체크리스트(14개 항목/5단계) — 관리자가 index.html에서 전역으로
+   바꾼 값은 그쪽 브라우저의 localStorage에만 있어서 이 보드는 알 수 없다. 그 프로젝트만의
+   customStages/customItems는 Store.refs()에 이미 와 있으므로 있으면 그걸 우선한다. */
+const DEFAULT_CL_ITEMS = [
+  { key: 'a', title: 'RFM 접수' },
+  { key: 'b', title: 'TW Project로 등록 (Jira 칸반)' },
+  { key: 'c', title: 'RFM 폴더 생성' },
+  { key: 'd', title: '자료 취합/검토/보완 요청' },
+  { key: 'e', title: '일정/Scope 결정' },
+  { key: 'f', title: '1st Draft 제작' },
+  { key: 'g', title: 'Review/Feedback/Revision loop' },
+  { key: 'h', title: 'In-team review' },
+  { key: 'i', title: '연구소와 보안 회의' },
+  { key: 'j', title: '소스 파일 클렌징 후 LOM 폴더로 백업' },
+  { key: 'k', title: 'LOM 리스트 업데이트' },
+  { key: 'l', title: 'SharePoint 업데이트' },
+  { key: 'm', title: '복사 공지' },
+  { key: 'n', title: '홈페이지 업데이트' }
+];
+const DEFAULT_CL_STAGES = [
+  { num: 1, label: 'Preparations',           items: ['a', 'b', 'c', 'd'] },
+  { num: 2, label: 'Creating 1st draft',      items: ['f'] },
+  { num: 3, label: 'Feedback/Revision loop',  items: ['g', 'h'] },
+  { num: 4, label: 'Final review',           items: ['i'] },
+  { num: 5, label: 'Project closing',        items: ['j', 'k', 'l', 'm'] }
+];
+function checklistReadOnlyHTML(ref) {
+  const stages = (ref.customStages && ref.customStages.length) ? ref.customStages : DEFAULT_CL_STAGES;
+  const itemMap = {};
+  ((ref.customItems && ref.customItems.length) ? ref.customItems : DEFAULT_CL_ITEMS).forEach(it => { itemMap[it.key] = it; });
+  const checks = ref.checks || {};
+  return stages.map(stage => {
+    const done = stage.items.filter(k => checks[k]).length;
+    const itemsHTML = stage.items.map(k => {
+      const it = itemMap[k];
+      if (!it) return '';
+      return '<div class="cv-item' + (checks[k] ? ' done' : '') + '">' + (checks[k] ? '✓' : '○') + ' ' + esc(it.title) + '</div>';
+    }).join('');
+    return '<div class="cv-stage"><div class="cv-stage-head">' + stage.num + '. ' + esc(stage.label) +
+      ' <span class="cv-stage-count">' + done + '/' + stage.items.length + '</span></div>' + itemsHTML + '</div>';
+  }).join('');
+}
+function cvFieldsHTML(ref) {
+  const row = (k, v) => v ? '<div class="cv-field"><label>' + esc(k) + '</label><div class="cv-line">' + esc(v) + '</div></div>' : '';
+  const html = row('BU', ref.bu) + row('Customer', ref.customer) + row('Publication', ref.publication) +
+    row('Purpose', ref.purpose) + row('Target Date', ref.targetDate) + row('Release Date', ref.releaseDate);
+  return html || '<div class="cv-empty">정보 없음</div>';
+}
+function openCombinedView(id) {
+  const r = Store.get(id);
+  if (!r) return;
+  const ref = Store.linked(r);
+  $('cvTitle').textContent = taskName(r) || '(이름 없음)';
+  $('cvSub').textContent = ref ? [ref.bu, ref.customer].filter(Boolean).join(' · ') : '';
+
+  $('cvFields').innerHTML = ref
+    ? cvFieldsHTML(ref)
+    : '<div class="cv-empty">연결된 프로젝트가 없어 TW Project Manager 정보를 보여줄 수 없습니다.</div>';
+
+  const memoHTML = ref ? (ref.checklistNotes || '') : (r.memo || '');
+  $('cvMemo').innerHTML = memoHTML || '<div class="cv-empty">메모가 없습니다.</div>';
+
+  const ownerHTML = r.owner ? '<div class="cv-field"><label>주담당</label><div class="cv-line">' + esc(r.owner) + '</div></div>' : '';
+  const logsHTML = LOGS.map(l => {
+    const list = r[l.key] || [];
+    if (!list.length) return '';
+    return '<div class="cv-field"><label>' + esc(l.label) + '</label>' +
+      list.map(e => '<div class="cv-line">' + esc(e.text) +
+        '<span class="cv-meta">' + esc(shortTs(e.at)) + (e.by ? ' · ' + esc(e.by) : '') + '</span></div>').join('') +
+      '</div>';
+  }).join('');
+  $('cvLogs').innerHTML = (ownerHTML + logsHTML) || '<div class="cv-empty">기록이 없습니다.</div>';
+
+  $('cvChecklist').innerHTML = ref
+    ? checklistReadOnlyHTML(ref)
+    : '<div class="cv-empty">연결된 프로젝트가 없어 TW Project Manager 체크리스트를 보여줄 수 없습니다.</div>';
+
+  $('combinedViewOverlay').classList.add('open');
+}
+function closeCombinedView() { $('combinedViewOverlay').classList.remove('open'); }
+const SVG_GLASS  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
 // Project Manager(index.html)의 .toggle-chevron-btn과 똑같은 아이콘
 const SVG_CHEV   = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>';
 const SVG_RESTORE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="5" rx="1"/><path d="M4 9v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M12 18v-6"/><polyline points="9 15 12 12 15 15"/></svg>';
 const SVG_PURGE   = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M9 6V4h6v2"/><line x1="10" y1="11" x2="14" y2="17"/><line x1="14" y1="11" x2="10" y2="17"/></svg>';
-const SVG_TRASH  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>';
+const SVG_TRASH  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>';
 const SVG_MAIL   = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6 10-6"/></svg>';
 const SVG_MOVE   = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
 const SVG_CAM    = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
-const SVG_DETAIL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
+const SVG_DETAIL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="12" y2="17"/></svg>';
 const SVG_MEMO   = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+const SVG_GRID   = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>';
+// 통합 보기의 섹션 머리글 아이콘 — 한글 라벨 대신 아이콘 + title 툴팁으로
+const SVG_BRIEFCASE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+const SVG_ACTIVITY  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg>';
+const SVG_CHECKLIST = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 7 5 9 9 5"/><line x1="13" y1="7" x2="21" y2="7"/><polyline points="3 15 5 17 9 13"/><line x1="13" y1="15" x2="21" y2="15"/></svg>';
 
 let page = '';                 // '' = Total, 아니면 BU 이름
 let ownerFilter = '';
@@ -662,9 +870,10 @@ let openId = null;
 let logCtx = null;
 let dragId = null;
 const selected = new Set();
-// 펼침 — 전체 스위치(allExpanded) 또는 그 줄만 따로 켠 것(expandedRows) 중 하나면 펼쳐 보인다
-let allExpanded = false;
-const expandedRows = new Set();
+// 펼침 — 칸(This Week/Next Week/Due date)별 전체 스위치(columnExpanded) 위에,
+// 개별 셀에서 따로 누른 것(cellOverrides)이 있으면 그 셀만 전체 스위치를 거스른다
+const columnExpanded = { thisWeek: false, nextWeek: false, due: false };
+const cellOverrides = new Map(); // key: rowId+'|'+field → true/false
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
@@ -729,7 +938,20 @@ function leadHTML(r) {
     '<button class="btn-icon muted" title="이 Task의 모든 기록 보기" onclick="openRowLogs(\'' + r.id + '\')">' + SVG_GLASS + '</button>' +
     '<button class="btn-icon" title="상세 / 프로젝트 연결" onclick="openPanel(\'' + r.id + '\')">' + SVG_DETAIL + '</button>' +
     '<button class="btn-icon muted' + (hasMemo ? ' has-memo' : '') + '" title="메모" onclick="openPanel(\'' + r.id + '\',true)">' + SVG_MEMO + '</button>' +
+    '<button class="btn-icon" title="통합 보기 — TW Project Manager + 이 보드 기록" onclick="openCombinedView(\'' + r.id + '\')">' + SVG_GRID + '</button>' +
+    '<button class="btn-icon del" title="이 Task 삭제" onclick="deleteRow(event,\'' + r.id + '\')">' + SVG_TRASH + '</button>' +
     '</div>';
+}
+// 표에서 바로 지운다 — 패널을 열지 않아도 된다. 소프트 삭제라 Deleted Tasks에서 복원할 수 있다.
+function deleteRow(ev, id) {
+  ev.stopPropagation();
+  const r = Store.get(id);
+  if (!r) return;
+  if (!confirm('삭제합니다 — ' + (taskName(r) || '(이름 없음)'))) return;
+  Store.remove(id);
+  selected.delete(id);
+  if (openId === id) closePanel();
+  render();
 }
 // 기존 앱과 같은 순환: 기본 → NEW → NEW+ON HOLD → ON HOLD → deprioritized → 기본
 function badgesHTML(r) {
@@ -739,7 +961,14 @@ function badgesHTML(r) {
   if (r.deprioritized) return '<span class="badge-deprioritized">deprioritized</span>';
   return '';
 }
-function isDimmed(r) { return !!(r && (r.onHold || r.deprioritized)); }
+// 연결된 TW Project Manager 쪽 프로젝트가 ON HOLD/deprioritized로 흐려져 있으면, 이름이 같은
+// 이 보드의 Task도 똑같이 흐리게 보여준다(Store.refs()에 그 상태가 이미 와 있다).
+function isDimmed(r) {
+  if (!r) return false;
+  if (r.onHold || r.deprioritized) return true;
+  const ref = Store.linked(r);
+  return !!(ref && (ref.onHold || ref.deprioritized));
+}
 
 function taskCellHTML(r) {
   const ref = Store.linked(r);
@@ -749,9 +978,9 @@ function taskCellHTML(r) {
     badgesHTML(r) +
     (ref && ref.bu ? '<span class="bu">' + esc(ref.bu) + '</span>' : '') + '</div>';
 }
-function logChevHTML(r) {
-  return '<button class="toggle-chevron-btn log-chev' + (isRowExpanded(r.id) ? '' : ' is-collapsed') + '" title="이 줄 기록 펼침/접기"' +
-    ' onclick="toggleRowExpand(event,\'' + r.id + '\')">' + SVG_CHEV + '</button>';
+function logChevHTML(r, field) {
+  return '<button class="toggle-chevron-btn log-chev' + (isCellExpanded(r.id, field) ? '' : ' is-collapsed') + '" title="이 줄 기록 펼침/접기"' +
+    ' onclick="toggleCellExpand(event,\'' + r.id + '\',\'' + field + '\')">' + SVG_CHEV + '</button>';
 }
 // 펼친 칸 한 줄 — 텍스트는 그 자리에서 바로 고치고, ⠿로 드래그해 순서를 바꾸고, ×로 지운다.
 // isLatest면 "표에는 이 줄이 보입니다" 표시 — 순서를 바꿔도 접힌 표는 날짜 기준 최신 줄을 보여주므로.
@@ -775,26 +1004,36 @@ function logLineHTML(r, field, e, isLatest) {
 function logCellHTML(r, field) {
   const list = r[field] || [];
   const top = Store.latestLog(r, field);
-  if (isRowExpanded(r.id) && list.length) {
+  if (isCellExpanded(r.id, field) && list.length) {
     return '<div class="log-cell expanded">' +
-      logChevHTML(r) +
+      logChevHTML(r, field) +
       '<div class="log-lines">' + list.map(e => logLineHTML(r, field, e, !!(top && top.id === e.id))).join('') +
       '<div class="ln-add" onclick="openLog(event,\'' + r.id + '\',\'' + field + '\')">+ 입력</div>' +
       '</div></div>';
   }
   const n = Store.logCount(r, field);
   return '<div class="log-cell" onclick="openLog(event,\'' + r.id + '\',\'' + field + '\')">' +
-    logChevHTML(r) +
+    logChevHTML(r, field) +
     '<span class="txt' + (top ? '' : ' none') + '">' + (top ? esc(top.text) : '') + '</span>' +
     (n > 1 ? '<span class="cnt">' + n + '</span>' : '') + '</div>';
 }
-function isRowExpanded(id) { return allExpanded || expandedRows.has(id); }
-function toggleRowExpand(ev, id) {
+// 칸 전체 스위치가 기본값이고, 그 셀을 따로 누른 적이 있으면 그 값이 스위치를 거스른다
+function isCellExpanded(rowId, field) {
+  const key = rowId + '|' + field;
+  return cellOverrides.has(key) ? cellOverrides.get(key) : !!columnExpanded[field];
+}
+function toggleCellExpand(ev, rowId, field) {
   ev.stopPropagation();
-  if (expandedRows.has(id)) expandedRows.delete(id); else expandedRows.add(id);
+  cellOverrides.set(rowId + '|' + field, !isCellExpanded(rowId, field));
   render();
 }
-function toggleAllExpand() { allExpanded = !allExpanded; render(); }
+function toggleColumnExpand(field) {
+  columnExpanded[field] = !columnExpanded[field];
+  // 전체 스위치를 다시 누르면 그 칸의 개별 예외는 지우고 새로 깔끔하게 적용한다
+  const suffix = '|' + field;
+  Array.from(cellOverrides.keys()).forEach(k => { if (k.endsWith(suffix)) cellOverrides.delete(k); });
+  render();
+}
 
 function saveLogText(rowId, field, entryId, el) {
   Store.editLogText(rowId, field, entryId, el.textContent);
@@ -866,7 +1105,7 @@ function render() {
   $('tbody').innerHTML = rowsHTML +
     '<tr class="add-row"><td colspan="6"><button class="btn-add-row" onclick="addRow()" title="새 줄 추가">＋</button></td></tr>';
 
-  $('expandAllChev').classList.toggle('is-collapsed', !allExpanded);
+  document.querySelectorAll('.expandAllChev').forEach(el => el.classList.toggle('is-collapsed', !columnExpanded[el.dataset.field]));
   $('emptyMsg').style.display = list.length ? 'none' : '';
   const total = Store.count();
   $('countMsg').textContent = list.length === total ? total + '개' : list.length + '개 표시 / 전체 ' + total + '개';
@@ -1025,7 +1264,7 @@ function addRow() {
                         thisWeek: [], nextWeek: [], due: [], removedLogIds: [] });
   render();
   openPanel(r.id);
-  setTimeout(() => $('pProject').focus(), 220);
+  setTimeout(() => $('pProjectInput').focus(), 220);
 }
 // 주담당 칸은 contenteditable 이라 값이 문서의 글자 그대로다 (표를 긁으면 같이 복사된다)
 function saveOwner(id, el) {
@@ -1067,7 +1306,7 @@ function openPanel(id, focusMemo) {
   openId = id;
   fillPanel(r);
   $('panel').classList.add('open');
-  if (focusMemo) setTimeout(() => $('pMemo').focus(), 200);
+  if (focusMemo) setTimeout(() => $('pMemoEditor').focus(), 200);
 }
 function fillPanel(r) {
   if (!r) return;
@@ -1077,34 +1316,78 @@ function fillPanel(r) {
   $('pTitle').textContent = taskName(r) || '(이름 없음)';
   $('pMeta').textContent = '수정 ' + String(r.updatedAt || '').replace('T', ' ').slice(0, 16);
   fillProjectOptions(r.projectId);
-  set($('pProject'), r.projectId);
   set($('pName'), r.name); set($('pOwner'), r.owner);
-  // 연결된 행의 메모는 기존 앱의 메모(checklistNotes)를 그대로 쓴다
-  set($('pMemo'), ref ? (ref.checklistNotes || '') : r.memo);
-  const memoLabel = $('pMemo').parentElement.querySelector('label');
+  // 연결된 행의 메모는 기존 앱의 메모(checklistNotes)를 그대로 쓴다 — memo-editor.js를 똑같이 불러써서
+  // index.html의 메모와 서식(굵게/하이라이트 등)까지 동일하게 보이고 저장된다.
+  const pMemoEditor = $('pMemoEditor');
+  if (pMemoEditor !== focused) {
+    pMemoEditor.innerHTML = ref ? (ref.checklistNotes || '') : (r.memo || '');
+    pMemoEditor.dataset.pid = r.id;
+    ensureNoteEntryDeleteButtons(pMemoEditor, r.id, 'pMemoEditor');
+  }
+  $('pMemoAddBtn').style.display = Store.initials() ? '' : 'none';
+  const memoLabel = pMemoEditor.closest('.field').querySelector('label');
   if (memoLabel) memoLabel.textContent = ref ? '메모 — 기존 앱과 같은 메모입니다' : '메모';
   if ($('pHot') !== focused) $('pHot').checked = !!r.hot;
   if ($('pNew') !== focused) $('pNew').checked = !!r.isNew;
   $('pRefInfo').innerHTML = refInfoHTML(r, ref);
 }
+// 연결된 프로젝트 검색 콤보 — 네이티브 select는 많아지면 찾기 힘들어서 검색창 있는 걸로 바꿨다.
+// pProjectRefs는 목록을 열 때마다 걸러 쓰는 원본, 실제 연결 값은 Store(그 행의 projectId)에만 있다.
+let pProjectRefs = [];
 function fillProjectOptions(current) {
-  const sel = $('pProject');
-  const list = Store.refs();
-  const sig = list.length + ':' + (current || '');
-  if (sel.dataset.sig === sig) return;
-  sel.dataset.sig = sig;
+  pProjectRefs = Store.refs();
+  const input = $('pProjectInput');
+  if (input !== document.activeElement) {
+    const ref = current ? Store.ref(current) : null;
+    input.value = ref ? (ref.name + (ref.bu ? ' — ' + ref.bu : ''))
+      : (current ? '(찾을 수 없는 프로젝트) ' + current : '');
+  }
+}
+function renderProjectOptions(query) {
+  const q = String(query || '').trim().toLowerCase();
+  const list = pProjectRefs.filter(r => !q || (r.name + ' ' + r.bu).toLowerCase().includes(q));
   const group = (label, src) => {
     const items = list.filter(r => r.source === src);
     if (!items.length) return '';
-    return '<optgroup label="' + label + '">' + items.map(r =>
-      '<option value="' + esc(r.id) + '">' + esc(r.name) + (r.bu ? ' — ' + esc(r.bu) : '') + '</option>').join('') + '</optgroup>';
+    return '<div class="combo-group">' + esc(label) + '</div>' + items.map(r =>
+      '<div class="combo-opt" onclick="selectProjectOption(\'' + r.id + '\')">' + esc(r.name) +
+      (r.bu ? ' <span class="combo-bu">' + esc(r.bu) + '</span>' : '') + '</div>').join('');
   };
-  let html = '<option value="">(연결 없음 — 아래 이름을 씁니다)</option>' +
-             group('Active Projects', 'active') + group('Operational Tasks', 'op');
-  if (current && !list.some(r => r.id === current)) {
-    html += '<option value="' + esc(current) + '">(찾을 수 없는 프로젝트) ' + esc(current) + '</option>';
+  let html = '<div class="combo-opt combo-opt-none" onclick="selectProjectOption(\'\')">(연결 없음 — 아래 이름을 씁니다)</div>' +
+    group('Active Projects', 'active') + group('Operational Tasks', 'op');
+  if (!list.length) html += '<div class="combo-empty">검색 결과가 없습니다</div>';
+  $('pProjectList').innerHTML = html;
+}
+function outsideProjectCombo(e) {
+  if (!$('pProjectCombo').contains(e.target)) closeProjectDropdown();
+}
+function openProjectDropdown() {
+  renderProjectOptions($('pProjectInput').value);
+  $('pProjectList').style.display = '';
+  document.addEventListener('mousedown', outsideProjectCombo, true);
+}
+function closeProjectDropdown() {
+  $('pProjectList').style.display = 'none';
+  document.removeEventListener('mousedown', outsideProjectCombo, true);
+}
+function projectInputKeydown(e) {
+  if (e.key === 'Escape') { closeProjectDropdown(); e.target.blur(); return; }
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const first = $('pProjectList').querySelector('.combo-opt');
+    if (first) first.click();
   }
-  sel.innerHTML = html;
+}
+function selectProjectOption(id) {
+  if (!openId) return;
+  Store.setField(openId, 'projectId', id);
+  // 선택 직후에도 입력창은 여전히 포커스 상태라 fillPanel의 포커스-보호 로직이 값 갱신을 건너뛴다 — 여기서 바로 써준다
+  const ref = id ? Store.ref(id) : null;
+  $('pProjectInput').value = ref ? (ref.name + (ref.bu ? ' — ' + ref.bu : '')) : '';
+  closeProjectDropdown();
+  fillPanel(Store.get(openId));
+  render();
 }
 function refInfoHTML(r, ref) {
   if (!r.projectId) return '<span class="note">연결하면 기존 앱에서 이름을 고쳤을 때 여기 Task 이름도 자동으로 따라옵니다. BU가 정해지면 위쪽 페이지 탭에도 그 BU로 들어갑니다.</span>';
@@ -1125,26 +1408,40 @@ function deleteCurrent() {
   closePanel();
   render();
 }
+// memo-editor.js(공유 에디터)가 쓰는 어댑터 — 연결된 행이면 기존 앱 쪽 메모에, 아니면 이 행 자체에 저장한다
+window.MemoDataAdapter = {
+  load(pid) {
+    const r = Store.get(pid);
+    if (!r) return '';
+    const ref = Store.linked(r);
+    return ref ? (ref.checklistNotes || '') : (r.memo || '');
+  },
+  save(pid, html) {
+    const r = Store.get(pid);
+    if (!r) return;
+    const ref = Store.linked(r);
+    if (ref) Store.editRef(ref.id, p => { p.checklistNotes = html; });
+    else Store.setField(pid, 'memo', html);
+  },
+  onSaved() { render(); }
+};
+function insertPMemoEntry() {
+  if (!openId) return;
+  const initials = Store.initials();
+  if (!initials) { askInitials(); return; }
+  const ucolor = localStorage.getItem('tw_pm_ucolor') || '#0f62fe';
+  insertNoteEntry(openId, initials, ucolor, 'pMemoEditor');
+}
 function bindPanelFields() {
-  [['pProject', 'projectId'], ['pName', 'name'], ['pOwner', 'owner']].forEach(pair => {
+  // pProject(연결된 프로젝트)는 검색 콤보라 selectProjectOption이 저장을 직접 처리한다 — 여기서는 안 다룬다
+  [['pName', 'name'], ['pOwner', 'owner']].forEach(pair => {
     const el = $(pair[0]);
-    el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'blur', () => {
+    el.addEventListener('blur', () => {
       if (openId) { Store.setField(openId, pair[1], el.value); render(); }
     });
   });
-  // 메모 — 연결돼 있으면 기존 앱 쪽에, 아니면 이 보드의 행에 저장한다
-  $('pMemo').addEventListener('blur', async () => {
-    if (!openId) return;
-    const r = Store.get(openId);
-    const ref = Store.linked(r);
-    const val = $('pMemo').value;
-    if (ref) {
-      if ((ref.checklistNotes || '') !== val) await Store.editRef(ref.id, p => { p.checklistNotes = val; });
-    } else {
-      Store.setField(openId, 'memo', val);
-    }
-    render();
-  });
+  // 메모 저장 자체는 memo-editor.js의 saveChecklistNotes가 한다 (에디터의 onblur로 직접 호출) —
+  // 아래 window.MemoDataAdapter가 연결/비연결 행 중 어느 쪽에 쓸지 가른다.
   [['pHot', 'hot'], ['pNew', 'isNew']].forEach(pair => {
     $(pair[0]).addEventListener('change', () => {
       if (openId) { Store.setField(openId, pair[1], $(pair[0]).checked); render(); }
@@ -1183,7 +1480,9 @@ function headLeadHTML(hideAll) {
       (hideAll ? ' disabled' : ' onclick="headerCheck(this)" title="보이는 행 전체 선택/해제"') + ' />' +
     ghost('<button class="btn-icon">' + SVG_GLASS + '</button>') +
     ghost('<button class="btn-icon">' + SVG_DETAIL + '</button>') +
-    ghost('<button class="btn-icon">' + SVG_MEMO + '</button>') + '</div>';
+    ghost('<button class="btn-icon">' + SVG_MEMO + '</button>') +
+    ghost('<button class="btn-icon">' + SVG_GRID + '</button>') +
+    ghost('<button class="btn-icon">' + SVG_TRASH + '</button>') + '</div>';
 }
 
 /* 삭제 표의 선택 — 여러 개를 한 번에 복원하거나 영구 삭제하려고 둔다.
@@ -1646,7 +1945,7 @@ Store.on('status', (text, tone) => {
 
 window.addEventListener('DOMContentLoaded', () => {
   $('docPath').textContent = Store.DOC_PATH;
-  $('expandAllChevSvg').innerHTML = SVG_CHEV;
+  document.querySelectorAll('.expandAllChevSvg').forEach(el => el.innerHTML = SVG_CHEV);
   $('capIcon').innerHTML = SVG_CAM;
   $('reqIcon').innerHTML = SVG_MAIL;
   $('reqHeadIcon').innerHTML = SVG_MAIL;
@@ -1663,6 +1962,10 @@ window.addEventListener('DOMContentLoaded', () => {
   $('trashIcon').innerHTML = SVG_TRASH;
   $('trashRestoreIcon').innerHTML = SVG_RESTORE;
   $('trashPurgeIcon').innerHTML = SVG_PURGE;
+  $('cvIconTwpm').innerHTML = SVG_BRIEFCASE;
+  $('cvIconMemo').innerHTML = SVG_MEMO;
+  $('cvIconActivity').innerHTML = SVG_ACTIVITY;
+  $('cvIconChecklist').innerHTML = SVG_CHECKLIST;
   bindPanelFields();
   paintMe();
   paintMode();

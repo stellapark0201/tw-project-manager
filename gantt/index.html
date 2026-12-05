@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TW Timeline — Gantt</title>
+<link rel="stylesheet" href="gantt.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<header>
+  <h1><a href="../index.html" title="TW Project Manager로 돌아가기">TW Project Manager</a><span class="sep">/</span>Timeline</h1>
+  <div class="header-actions">
+    <div class="mode-switch" id="modeSwitch">
+      <button class="mode-btn active" data-mode="read"  title="읽기 전용 — 저장하지 않음">읽기 전용</button>
+      <button class="mode-btn"        data-mode="test"  title="테스트 — 브라우저 로컬(tw_pm_projects_test)에만 저장">테스트</button>
+      <button class="mode-btn"        data-mode="edit"  title="편집 — 팀이 함께 쓰는 Firebase에 바로 저장">편집</button>
+    </div>
+    <span id="connStatus" class="conn">연결 중...</span>
+    <button class="btn-util" onclick="exportCsv()" title="현재 화면에 보이는 행을 CSV로 저장">CSV</button>
+    <a class="btn-util" href="../index.html" title="메인 앱으로">← 메인</a>
+  </div>
+</header>
+
+<div class="toolbar">
+  <input id="q" class="t-input" type="search" placeholder="프로젝트 · Publication 검색" oninput="onSearch(this.value)">
+
+  <label class="t-label">묶기</label>
+  <select id="groupBy" class="t-select" onchange="setState('groupBy', this.value)">
+    <option value="bu">BU</option>
+    <option value="resource">담당자</option>
+    <option value="purpose">Purpose</option>
+    <option value="none">없음</option>
+  </select>
+
+  <label class="t-label">정렬</label>
+  <select id="sortBy" class="t-select" onchange="setState('sortBy', this.value)">
+    <option value="start">시작일</option>
+    <option value="end">종료일</option>
+    <option value="name">이름</option>
+    <option value="progress">진행률</option>
+  </select>
+
+  <div class="t-sep"></div>
+
+  <div class="zoom-switch" id="zoomSwitch">
+    <button class="zoom-btn" data-zoom="week">주</button>
+    <button class="zoom-btn active" data-zoom="month">월</button>
+    <button class="zoom-btn" data-zoom="quarter">분기</button>
+  </div>
+  <button class="btn-util" onclick="scrollToToday()">오늘</button>
+
+  <div class="t-sep"></div>
+
+  <label class="t-check"><input type="checkbox" id="hideDone" onchange="setState('hideDone', this.checked)"> 완료 숨김</label>
+  <label class="t-check"><input type="checkbox" id="onlyDated" onchange="setState('onlyDated', this.checked)"> 날짜 있는 것만</label>
+
+  <div class="t-sep"></div>
+
+  <div class="chip-group" id="buChips"></div>
+  <div class="chip-group" id="resChips"></div>
+
+  <span class="t-count" id="rowCount"></span>
+</div>
+
+<div id="banner" class="banner" style="display:none;"></div>
+
+<div class="gantt-wrap">
+  <div class="g-scroll" id="gScroll">
+    <div class="g-grid" id="gGrid">
+      <div class="g-overlay" id="gOverlay"></div>
+      <div class="g-head" id="gHead"></div>
+      <div class="g-body" id="gBody"></div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <span class="lg"><i class="sw sw-done"></i>완료 단계</span>
+  <span class="lg"><i class="sw sw-wip"></i>진행 중</span>
+  <span class="lg"><i class="sw sw-todo"></i>미착수</span>
+  <span class="lg"><i class="sw sw-inferred"></i>추정 기간(날짜 미입력)</span>
+  <span class="lg"><i class="mk-diamond"></i>Target Date</span>
+  <span class="lg"><i class="mk-board">M</i>보고 일정</span>
+  <span class="lg-note">단계 구분 = Preparations · 1st Draft · Feedback/Rev. · Final Review · Closing (pbStates 기준)</span>
+</div>
+
+<div id="tip" class="tip" style="display:none;"></div>
+<div id="dragHint" class="drag-hint" style="display:none;"></div>
+
+<script src="gantt.js"></script>
+</body>
+</html>

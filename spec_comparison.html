@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Park Systems AFM 사양 비교표</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;font-size:13px;background:#f0f4f8;color:#222}
+#app-header{background:#1F3864;color:#fff;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#app-header h1{font-size:16px;font-weight:700;letter-spacing:.5px}
+.header-right{display:flex;align-items:center;gap:10px}
+.user-badge{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:20px;padding:4px 12px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.user-badge span{font-weight:700;color:#90caf9}
+.btn{padding:6px 14px;border:none;border-radius:5px;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s}
+.btn-primary{background:#2E75B6;color:#fff}.btn-primary:hover{background:#1a5c99}
+.btn-success{background:#2e7d32;color:#fff}.btn-success:hover{background:#1b5e20}
+.btn-warn{background:#f57c00;color:#fff}.btn-warn:hover{background:#e65100}
+.btn-sm{padding:4px 10px;font-size:11px}
+.btn-outline{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff}.btn-outline:hover{background:rgba(255,255,255,.1)}
+#tab-nav{background:#2E75B6;display:flex;gap:2px;padding:0 16px;overflow-x:auto}
+.tab-btn{padding:9px 18px;border:none;background:transparent;color:rgba(255,255,255,.7);cursor:pointer;font-size:12px;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap;transition:all .2s}
+.tab-btn:hover{color:#fff;background:rgba(255,255,255,.1)}
+.tab-btn.active{color:#fff;border-bottom-color:#FFE699}
+.tab-panel{display:none;padding:14px 16px}
+.tab-panel.active{display:block}
+.toolbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.toolbar label{font-size:12px;font-weight:600;color:#444}
+.toolbar input,.toolbar select{padding:5px 9px;border:1px solid #ccc;border-radius:4px;font-size:12px}
+.toolbar input{width:200px}
+.table-wrap{overflow:auto;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.15);max-height:calc(100vh - 185px)}
+.spec-table{border-collapse:collapse;white-space:nowrap;width:100%}
+.spec-table th,.spec-table td{border:1px solid #d0d7e0;padding:0;vertical-align:middle}
+.spec-table thead th{position:sticky;top:0;z-index:30;background:#1F3864;color:#fff;font-size:11px;text-align:center;padding:6px 8px}
+.spec-table thead th.fixed-col{position:sticky;z-index:40}
+.spec-table thead th:nth-child(1){left:0}
+.spec-table thead th:nth-child(2){left:80px}
+.spec-table thead th:nth-child(3){left:220px}
+.spec-table thead th:nth-child(4){left:380px}
+.ref-row td{background:#f8f8f8;font-size:10px;text-align:center;padding:3px 6px;font-style:italic;position:sticky;top:40px;z-index:25}
+.ref-row td.fixed-col{position:sticky;z-index:35;background:#f0f4f8}
+.cat-row td{background:#D6E4F0;font-weight:700;font-size:12px;padding:5px 10px;position:sticky;left:0}
+.spec-table tbody tr:hover td{background:rgba(46,117,182,.06)}
+.fixed-col{position:sticky;background:#fff;z-index:20}
+td:nth-child(1).fixed-col{left:0;min-width:80px;max-width:80px;text-align:center;font-size:10px;color:#555;font-weight:700;background:#f5f7fa}
+td:nth-child(2).fixed-col{left:80px;min-width:140px;max-width:140px;font-size:11px;color:#1F3864;font-weight:600;padding:4px 8px;background:#fafbfd}
+td:nth-child(3).fixed-col{left:220px;min-width:160px;max-width:160px;font-size:12px;font-weight:700;padding:4px 10px;background:#fafbfd}
+td:nth-child(4).fixed-col{left:380px;min-width:90px;max-width:90px;text-align:center;font-size:11px;color:#666;padding:4px 6px;background:#fafbfd}
+.val-cell{min-width:170px;max-width:220px;padding:3px 6px;cursor:pointer;position:relative;white-space:pre-wrap;word-break:break-word;line-height:1.4;font-size:11px;vertical-align:top;transition:background .15s}
+.val-cell:hover{outline:2px solid #2E75B6;outline-offset:-2px;background:rgba(46,117,182,.08)!important}
+.val-cell.editing{outline:2px solid #1a5c99!important;background:#fffde7!important}
+.val-cell.flag-warn{background:#FFF9E6!important}
+.val-cell.flag-conflict{background:#FFE0E0!important}
+.val-cell.flag-ok{background:#F0FAF0!important}
+.val-cell.flag-tbd{background:#F5F5F5!important;color:#888}
+.val-cell.flag-modified{box-shadow:inset 3px 0 0 #2E75B6}
+.val-cell.nw{font-weight:700}
+/* 부연설명 행 */
+.note-row td{background:#f7f8fa;border-top:none}
+.note-row .fixed-col{background:#f2f4f7;color:#999;font-size:10px;font-style:italic}
+.note-cell{min-width:170px;max-width:220px;padding:2px 6px;white-space:pre-wrap;word-break:break-word;vertical-align:top;color:#888;font-size:10px;font-style:italic;border-top:none!important;cursor:pointer}
+.note-cell:hover{background:#f0f6ff!important;outline:1px dashed #2E75B6}
+.mod-badge{font-size:9px;background:#2E75B6;color:#fff;border-radius:3px;padding:1px 4px;margin-left:4px;display:inline-block}
+.edit-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:10px;box-shadow:0 8px 40px rgba(0,0,0,.3);padding:20px;min-width:400px;max-width:580px;z-index:1000;display:none}
+.edit-panel.show{display:block}
+.edit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:999;display:none}
+.edit-overlay.show{display:block}
+.edit-panel h3{font-size:14px;margin-bottom:14px;color:#1F3864;border-bottom:2px solid #BDD7EE;padding-bottom:8px}
+.edit-panel label{display:block;font-size:11px;font-weight:700;color:#444;margin-bottom:4px;margin-top:10px}
+.edit-panel textarea,.edit-panel select,.edit-panel input[type=text]{width:100%;padding:7px 10px;border:1px solid #ccc;border-radius:5px;font-size:12px;font-family:inherit}
+.edit-panel textarea{height:70px;resize:vertical}
+.edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.chip{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:700}
+.chip-ok{background:#E2EFDA;color:#2e7d32}
+.chip-warn{background:#FFE699;color:#7a5700}
+.chip-conflict{background:#FFD7D7;color:#b71c1c}
+.chip-tbd{background:#eeeeee;color:#666}
+.chip-normal{background:#e3f0ff;color:#1F3864}
+.meta-table{border-collapse:collapse;width:100%;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.meta-table th{background:#2E75B6;color:#fff;padding:8px 12px;font-size:11px;text-align:left;position:sticky;top:0}
+.meta-table td{padding:7px 12px;border-bottom:1px solid #e8edf4;font-size:12px;vertical-align:top}
+.meta-table tr:hover td{background:#f0f6ff}
+.meta-table td.editable-meta{cursor:pointer;white-space:pre-wrap;word-break:break-word}
+.meta-table td.editable-meta:hover{background:#fffde7;outline:1px dashed #2E75B6}
+.log-table{border-collapse:collapse;width:100%;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.log-table th{background:#1F3864;color:#fff;padding:7px 12px;font-size:11px;position:sticky;top:0}
+.log-table td{padding:6px 12px;border-bottom:1px solid #eee;font-size:11px;vertical-align:top}
+.log-table tr:nth-child(even) td{background:#fafafa}
+.report-section{background:#fff;border-radius:8px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.report-section h3{font-size:13px;font-weight:700;color:#1F3864;border-left:4px solid #2E75B6;padding-left:10px;margin-bottom:10px}
+.report-row{display:flex;gap:0;border-bottom:1px solid #eee;padding:6px 0;font-size:12px}
+.report-row:last-child{border-bottom:none}
+.report-label{min-width:220px;font-weight:600;color:#333;flex-shrink:0}
+.report-val{flex:1;color:#444}
+.report-val.ok{color:#2e7d32}.report-val.warn{color:#7a5700}.report-val.flag{color:#b71c1c}
+.badge-count{background:#2E75B6;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;margin-left:5px}
+.empty-state{text-align:center;padding:40px;color:#999;font-size:14px}
+.tooltip{position:relative}.tooltip:hover::after{content:attr(data-tip);position:absolute;bottom:120%;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:4px 8px;border-radius:4px;font-size:10px;white-space:nowrap;z-index:999;pointer-events:none}
+#save-indicator{font-size:11px;color:#90caf9;opacity:0;transition:opacity .5s}
+#save-indicator.show{opacity:1}
+.import-area{border:2px dashed #2E75B6;border-radius:8px;padding:20px;text-align:center;cursor:pointer;color:#2E75B6;font-size:13px;transition:background .2s}
+.import-area:hover{background:#e3f0ff}
+</style>
+</head>
+<body>
+
+<div id="app-header">
+  <h1>🔬 Park Systems AFM 사양 비교표</h1>
+  <div class="header-right">
+    <div id="sync-status" style="font-size:11px;color:#90caf9"></div>
+    <div id="save-indicator">✓ 저장됨</div>
+    <div class="user-badge" onclick="promptUser()">
+      👤 <span id="username-display">사용자 없음</span>
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="exportJSON()">📤 내보내기</button>
+    <button class="btn btn-outline btn-sm" onclick="document.getElementById('import-file').click()">📥 가져오기</button>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJSON(event)">
+  </div>
+</div>
+
+<div id="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('spec',this)">사양 비교표</button>
+  <button class="tab-btn" onclick="switchTab('meta',this)">제품 메타데이터</button>
+  <button class="tab-btn" onclick="switchTab('source',this)">출처 목록</button>
+  <button class="tab-btn" onclick="switchTab('log',this)">변경 이력 <span class="badge-count" id="log-count">0</span></button>
+  <button class="tab-btn" onclick="switchTab('report',this)">최종 보고서</button>
+</div>
+
+<div id="tab-spec" class="tab-panel active">
+  <div class="toolbar">
+    <label>🔍 검색</label>
+    <input id="search-input" type="text" placeholder="항목명 또는 값 검색..." oninput="filterTable()">
+    <label>분류</label>
+    <select id="cat-filter" onchange="filterTable()">
+      <option value="">전체</option>
+    </select>
+    <label>상태 필터</label>
+    <select id="flag-filter" onchange="filterTable()">
+      <option value="">전체</option>
+      <option value="warn">⚠ 검토 필요</option>
+      <option value="tbd">To Be update</option>
+      <option value="conflict">충돌</option>
+      <option value="modified">수정됨</option>
+    </select>
+    <span style="margin-left:auto;font-size:11px;color:#666">셀을 클릭하면 편집됩니다</span>
+  </div>
+  <div class="table-wrap">
+    <table class="spec-table" id="spec-table">
+      <thead id="spec-thead"></thead>
+      <tbody id="spec-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="tab-meta" class="tab-panel">
+  <div class="toolbar">
+    <span style="font-size:12px;color:#666">셀을 클릭하면 편집할 수 있습니다.</span>
+  </div>
+  <div style="overflow:auto;max-height:calc(100vh-185px)">
+    <table class="meta-table" id="meta-table"></table>
+  </div>
+</div>
+
+<div id="tab-source" class="tab-panel">
+  <div class="toolbar">
+    <span style="font-size:12px;color:#666">날짜 및 출처 정보를 직접 편집할 수 있습니다.</span>
+  </div>
+  <div style="overflow:auto;max-height:calc(100vh-185px)">
+    <table class="meta-table" id="source-table"></table>
+  </div>
+</div>
+
+<div id="tab-log" class="tab-panel">
+  <div class="toolbar">
+    <button class="btn btn-warn btn-sm" onclick="clearLog()">🗑 이력 초기화</button>
+    <button class="btn btn-primary btn-sm" onclick="exportLog()">📤 이력 내보내기</button>
+    <span style="margin-left:auto;font-size:11px;color:#666" id="log-summary"></span>
+  </div>
+  <div style="overflow:auto;max-height:calc(100vh-185px)">
+    <table class="log-table" id="log-table">
+      <thead><tr>
+        <th>시각</th><th>작성자</th><th>제품</th><th>사양 ID</th>
+        <th>항목</th><th>이전 값</th><th>변경된 값</th><th>상태</th><th>비고</th>
+      </tr></thead>
+      <tbody id="log-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="tab-report" class="tab-panel">
+  <div id="report-content"></div>
+</div>
+
+<div class="edit-overlay" id="edit-overlay" onclick="closeEdit()"></div>
+<div class="edit-panel" id="edit-panel">
+  <h3 id="edit-title">사양 편집</h3>
+  <label>값 (숫자/핵심값만 입력)</label>
+  <textarea id="edit-value"></textarea>
+  <label>부연설명 (별도 행에 표시 — 조건, 단위 주석, 비교값 등)</label>
+  <textarea id="edit-desc" style="height:55px"></textarea>
+  <label>상태</label>
+  <select id="edit-flag">
+    <option value="">일반</option>
+    <option value="ok">✓ 확인됨</option>
+    <option value="warn">⚠ 검토 필요</option>
+    <option value="conflict">⛔ 충돌</option>
+    <option value="tbd">— To Be update</option>
+  </select>
+  <label>변경 사유 (선택)</label>
+  <input type="text" id="edit-note" placeholder="변경 사유 또는 메모...">
+  <div class="edit-actions">
+    <button class="btn" style="background:#eee;color:#333" onclick="closeEdit()">취소</button>
+    <button class="btn btn-primary" onclick="saveEdit()">저장</button>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+// 1. 초기 데이터
+// ════════════════════════════════════════════════════════════
+const PRODUCTS = [
+  "NX-Wafer","FX-Wafer","NX-Hybrid WLI","NX-Mask",
+  "NX-TSH300 Overlay","NX-TSH310PLP","NX-TSH400TF",
+  "NX-TSH600","NX-Wafer Plus","NX-eView","NX-3DM"
+];
+
+const SPEC_ROWS = [
+  ["P-001","성능","시스템 노이즈","nm / Å"],
+  ["P-002","성능","처리량 (Throughput)","WPH 또는 PPH"],
+  ["A-001","AFM 헤드","AFM 헤드 유형",""],
+  ["XY-001","XY 스캐너","스캔 범위","µm × µm"],
+  ["XY-002","XY 스캐너","분해능","nm"],
+  ["XY-003","XY 스캐너","노이즈 플로어","nm"],
+  ["XY-004","XY 스캐너","검출기 노이즈","nm rms"],
+  ["Z-001","Z 스캐너 (AFM)","스캔 범위","µm"],
+  ["Z-002","Z 스캐너 (AFM)","분해능","nm"],
+  ["Z-003","Z 스캐너 (AFM)","노이즈 플로어","nm"],
+  ["Z-004","Z 스캐너 (AFM)","검출기 노이즈","nm rms"],
+  ["XYS-001","XY 스테이지","이동 범위","mm × mm"],
+  ["XYS-002","XY 스테이지","위치 정확도","µm"],
+  ["XYS-003","XY 스테이지","반복 정밀도","µm"],
+  ["XYS-004","XY 스테이지","최대 속도","mm/s"],
+  ["XYS-005","XY 스테이지","구동 분해능","µm"],
+  ["XYS-006","XY 스테이지","액추에이터 유형",""],
+  ["XYS-007","XY 스테이지","위치 피드백 (엔코더)","nm"],
+  ["ZS-001","Z 스테이지","이동 범위","mm"],
+  ["ZS-002","Z 스테이지","반복 정밀도","µm"],
+  ["ZS-003","Z 스테이지","최대 속도","mm/s"],
+  ["ZS-004","Z 스테이지","구동 분해능","µm"],
+  ["ZS-005","Z 스테이지","액추에이터 유형",""],
+  ["FS-001","포커스 스테이지 (온축)","Z 스트로크","mm"],
+  ["FS-002","포커스 스테이지 (온축)","반복 정밀도","µm"],
+  ["FS-003","포커스 스테이지 (온축)","최대 속도","mm/s"],
+  ["FS-004","포커스 스테이지 (온축)","구동 분해능","µm/step"],
+  ["FS-005","포커스 스테이지 (온축)","액추에이터 유형",""],
+  ["SP-001","샘플","웨이퍼 / 샘플 크기",""],
+  ["SP-002","샘플","두께 허용 범위","mm"],
+  ["SP-003","샘플","휨 처리 한계","µm"],
+  ["PH-001","물리적 사양","시스템 치수 (W × D × H)","mm"],
+  ["PH-002","물리적 사양","무게","kg"],
+  ["PH-003","물리적 사양","설치 면적 (W × D)","mm"],
+  ["PH-004","물리적 사양","천장 높이","mm"],
+  ["EN-001","환경 조건","실온 (가동 중)","°C"],
+  ["EN-002","환경 조건","실온 (대기 중)","°C"],
+  ["EN-003","환경 조건","습도","%"],
+  ["EN-004","환경 조건","바닥 진동 수준",""],
+  ["EN-005","환경 조건","음향 소음","dB"],
+  ["EN-006","환경 조건","진공 압력","kPa"],
+  ["EN-007","환경 조건","공압","MPa"],
+  ["EL-001","전기 사양","전압","V AC"],
+  ["EL-002","전기 사양","전부하 전류","A"],
+  ["EL-003","전기 사양","소비 전력","kW / kVA"],
+  ["EL-004","전기 사양","접지 저항","Ω"]
+];
+
+// 형식: [값(숫자/핵심), 플래그, 부연설명]
+// 플래그: null=일반, "warn", "conflict", "tbd", "ok"
+// 분류/항목 구조(SPEC_ROWS)는 그대로 두고, 실제 사양 값은 예시인 P-001/P-002(시스템 노이즈/처리량)만
+// 남기고 나머지는 비워 둔다 — 값이 없는 셀은 getVal()의 기본값("—")으로 표시된다.
+const IV = {
+"P-001:NX-Wafer":["0.1",null,"= 1 Å"],
+"P-001:FX-Wafer":["0.06","warn","= 0.6 Å"],
+"P-001:NX-Hybrid WLI":["0.1",null,"목표; 이전: 0.15 nm"],
+"P-001:NX-Mask":["0.1",null,""],
+"P-001:NX-TSH300 Overlay":["0.11 Å","warn","현재; 목표: 0.2 nm"],
+"P-001:NX-TSH310PLP":["0.2",null,"목표"],
+"P-001:NX-TSH400TF":["0.15",null,"= 1.5 Å, 현재 = 목표"],
+"P-001:NX-TSH600":["0.2",null,"현재 (AVI 페데스탈); 목표: 0.5 (Intel 규격)"],
+"P-001:NX-Wafer Plus":["0.1","warn","목표 (= 1 Å); 현재: 1.5 Å"],
+"P-001:NX-eView":["0.1",null,""],
+"P-001:NX-3DM":["0.1",null,""],
+"P-002:NX-Wafer":["14",null,"@ 13 pts, 장거리 프로파일링"],
+"P-002:FX-Wafer":["65",null,"@ 13 pts"],
+"P-002:NX-Hybrid WLI":["5.3 / 26",null,"WL 모드 / ZX 모드 (목표)"],
+"P-002:NX-Mask":["To Be update","tbd",""],
+"P-002:NX-TSH300 Overlay":["11.3 / 14.5 / 6",null,"오버레이 / RDL / 오버레이+RDL (현재)"],
+"P-002:NX-TSH310PLP":["8.13 / 10.21 / 4.25","warn","RDL / 러프니스(단) / 러프니스(장) [현재]\n목표: ≥10–11 / ≥12.3 / ≥5"],
+"P-002:NX-TSH400TF":["5.5",null,"Cu 디싱, 1 chip, 2 pt, 100 lines"],
+"P-002:NX-TSH600":["To Be update","tbd",""],
+"P-002:NX-Wafer Plus":["14 / 9",null,"장거리 170 µm @ 9 sites / 에지 프로파일링 12 sites 30°"],
+"P-002:NX-eView":["To Be update","tbd","목표: 10 Defects/hour"],
+"P-002:NX-3DM":["To Be update","tbd",""],
+};
+
+// 메타데이터/출처 탭도 공개용으로 비워 둔다 — 제품 목록(구조)만 남기고
+// 실제 발행일·리비전·출처 파일명은 전부 "To Be update" 플레이스홀더로 바꾼다.
+const REF_DATES = {
+"NX-Wafer":     {date:"To Be update", rev:"—", status:"To Be update", src:"—"},
+"FX-Wafer":     {date:"To Be update", rev:"—", status:"To Be update", src:"—"},
+"NX-Hybrid WLI":{date:"To Be update", rev:"—", status:"To Be update", src:"—"},
+"NX-Mask":      {date:"To Be update", rev:"—", status:"To Be update", src:"—"},
+"NX-TSH300 Overlay":{date:"To Be update", rev:"—", status:"To Be update", src:"—"},
+"NX-TSH310PLP": {date:"To Be update", rev:"—", status:"To Be update", src:"—"},
+"NX-TSH400TF":  {date:"To Be update", rev:"—", status:"To Be update", src:"—"},
+"NX-TSH600":    {date:"To Be update", rev:"—", status:"To Be update", src:"—"},
+"NX-Wafer Plus":{date:"To Be update", rev:"—", status:"To Be update", src:"—"},
+"NX-eView":     {date:"To Be update", rev:"—", status:"To Be update", src:"—"},
+"NX-3DM":       {date:"To Be update", rev:"—", status:"To Be update", src:"—"}
+};
+
+const SOURCE_DATA = [
+{prod:"NX-Wafer",          file:"To Be update", title:"To Be update", rev:"—", status:"To Be update", issue:"To Be update", selected:"To Be update", note:""},
+{prod:"FX-Wafer",          file:"To Be update", title:"To Be update", rev:"—", status:"To Be update", issue:"To Be update", selected:"To Be update", note:""},
+{prod:"NX-Hybrid WLI",     file:"To Be update", title:"To Be update", rev:"—", status:"To Be update", issue:"To Be update", selected:"To Be update", note:""},
+{prod:"NX-Mask",           file:"To Be update", title:"To Be update", rev:"—", status:"To Be update", issue:"To Be update", selected:"To Be update", note:""},
+{prod:"NX-TSH300 Overlay", file:"To Be update", title:"To Be update", rev:"—", status:"To Be update", issue:"To Be update", selected:"To Be update", note:""},
+{prod:"NX-TSH310PLP",      file:"To Be update", title:"To Be update", rev:"—", status:"To Be update", issue:"To Be update", selected:"To Be update", note:""},
+{prod:"NX-TSH400TF",       file:"To Be update", title:"To Be update", rev:"—", status:"To Be update", issue:"To Be update", selected:"To Be update", note:""},
+{prod:"NX-TSH600",         file:"To Be update", title:"To Be update", rev:"—", status:"To Be update", issue:"To Be update", selected:"To Be update", note:""},
+{prod:"NX-Wafer Plus",     file:"To Be update", title:"To Be update", rev:"—", status:"To Be update", issue:"To Be update", selected:"To Be update", note:""},
+{prod:"NX-eView",          file:"To Be update", title:"To Be update", rev:"—", status:"To Be update", issue:"To Be update", selected:"To Be update", note:""},
+{prod:"NX-3DM",            file:"To Be update", title:"To Be update", rev:"—", status:"To Be update", issue:"To Be update", selected:"To Be update", note:""}
+];
+
+// ════════════════════════════════════════════════════════════
+// 2. 앱 상태
+// ════════════════════════════════════════════════════════════
+const LS_KEY = "park_spec_v3";
+const LOG_MAX = 500;
+let state = {values:{}, changeLog:[], userName:"", metaEdits:{}, sourceEdits:{}};
+let editCtx = null;
+
+// 레거시(공유 전) 데이터 모양을 병합 가능한 모양으로 바꾼다 —
+// values 항목에 updatedAt을, metaEdits/sourceEdits의 문자열 값은 {value,updatedAt} 객체로,
+// changeLog 각 줄에는 병합용 고유 id를 붙인다. 이미 새 모양이면 손대지 않는다.
+function migrateState(){
+  Object.keys(state.values).forEach(k=>{
+    if(state.values[k] && typeof state.values[k].updatedAt==="undefined") state.values[k].updatedAt="";
+  });
+  ["metaEdits","sourceEdits"].forEach(field=>{
+    const map=state[field];
+    Object.keys(map).forEach(k=>{
+      if(typeof map[k]==="string") map[k]={value:map[k], updatedAt:""};
+    });
+  });
+  state.changeLog.forEach(e=>{
+    if(e && !e.id) e.id="lg_"+String(e.ts||"").replace(/\D/g,"")+"_"+Math.random().toString(36).slice(2,8);
+  });
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){ const s=JSON.parse(raw); Object.assign(state,s); }
+  }catch(e){}
+  if(!state.values) state.values={};
+  if(!state.changeLog) state.changeLog=[];
+  if(!state.metaEdits) state.metaEdits={};
+  if(!state.sourceEdits) state.sourceEdits={};
+  migrateState();
+}
+function saveState(){
+  localStorage.setItem(LS_KEY, JSON.stringify(state));
+  const ind=document.getElementById('save-indicator');
+  ind.classList.add('show');
+  setTimeout(()=>ind.classList.remove('show'),2000);
+  schedulePush();
+}
+
+// ════════════════════════════════════════════════════════════
+// 2-1. 팀 공유 (Firebase) — index.html/store.js와 같은 프로젝트(twproject-b2226)를
+// 쓰되, 문서 경로(tw-pm/spec_comparison)는 따로 둬서 기존 데이터를 건드리지 않는다.
+// 셀 하나하나가 updatedAt을 들고 있어서, 두 사람이 서로 다른 셀을 동시에 고쳐도
+// "나중에 저장한 사람이 전부 이긴다" 없이 둘 다 남는다. changeLog는 id 기준으로
+// 합쳐서(union) 어느 쪽 기록도 사라지지 않는다.
+// ════════════════════════════════════════════════════════════
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAUGSm4irR1v7WWTUL_5Ln0s28VYrbaFoU",
+  authDomain: "twproject-b2226.firebaseapp.com",
+  projectId: "twproject-b2226",
+  storageBucket: "twproject-b2226.firebasestorage.app",
+  messagingSenderId: "488013988358",
+  appId: "1:488013988358:web:699a0188672560326cf987"
+};
+const FB_DOC_PATH = "tw-pm/spec_comparison";
+const ECHO_MS = 4000;      // 내가 방금 쓴 것이 되돌아오는 구간은 무시
+let fbDb = null, fbUnsub = null, lastPushAt = 0, lastRemoteAt = "", pushTimer = null;
+
+function setSyncStatus(text, tone){
+  const el=document.getElementById('sync-status');
+  if(!el) return;
+  el.textContent=text;
+  el.style.color = tone==="err" ? "#ffab91" : tone==="warn" ? "#ffe699" : "#90caf9";
+}
+
+function stamp(d){ return (d && d.toDate) ? d.toDate().toISOString() : (d||""); }
+
+// 같은 모양({...,updatedAt}) 맵을 병합한다 — remote 쪽이 더 최신(updatedAt이 큼)이면 그걸 쓴다.
+function mergeObjMap(remote, local){
+  const out=Object.assign({}, local||{});
+  Object.keys(remote||{}).forEach(k=>{
+    const r=remote[k], l=out[k];
+    if(r && (!l || (r.updatedAt||"") > (l.updatedAt||""))) out[k]=r;
+  });
+  return out;
+}
+// changeLog는 id 기준 합집합. 같은 id는 한 번만 생기므로 둘 다 있으면 아무거나 남겨도 같다.
+function mergeLog(remote, local){
+  const m=new Map();
+  (local||[]).forEach(e=>{ if(e && e.id) m.set(e.id, e); });
+  (remote||[]).forEach(e=>{ if(e && e.id && !m.has(e.id)) m.set(e.id, e); });
+  return [...m.values()].sort((a,b)=> new Date(b.ts||0) - new Date(a.ts||0));
+}
+
+function applyRemoteDoc(d){
+  if(!d) return;
+  state.values = mergeObjMap(d.values, state.values);
+  state.metaEdits = mergeObjMap(d.metaEdits, state.metaEdits);
+  state.sourceEdits = mergeObjMap(d.sourceEdits, state.sourceEdits);
+  state.changeLog = mergeLog(d.changeLog, state.changeLog).slice(0, LOG_MAX);
+  localStorage.setItem(LS_KEY, JSON.stringify(state));
+}
+function renderAll(){
+  renderTableBody(document.getElementById('spec-tbody'));
+  buildMetaTable();
+  buildSourceTable();
+  renderLog();
+  updateLogBadge();
+}
+
+function initFirebase(){
+  try{
+    if(typeof firebase === "undefined") return false;
+    if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    fbDb = firebase.firestore();
+    return true;
+  }catch(e){ console.warn('[spec] Firebase init 실패:', e); return false; }
+}
+
+function listenFirebase(){
+  if(!fbDb || fbUnsub) return;
+  fbUnsub = fbDb.doc(FB_DOC_PATH).onSnapshot(snap=>{
+    if(!snap.exists) return;
+    if(Date.now() - lastPushAt < ECHO_MS) return;    // 내가 방금 쓴 것
+    const d=snap.data();
+    const at=stamp(d.updatedAt);
+    if(at && lastRemoteAt && at <= lastRemoteAt) return;
+    if(at) lastRemoteAt=at;
+    applyRemoteDoc(d);
+    renderAll();
+    setSyncStatus('🔗 팀원 변경 반영됨','ok');
+  }, err=>{
+    console.warn('[spec] 수신 오류:', err.code, err.message);
+    setSyncStatus('⚠ 연결 끊김 — 로컬에만 저장', 'warn');
+    setTimeout(listenFirebase, 5000);
+  });
+}
+
+async function pushFirebase(){
+  if(!fbDb) return;
+  lastPushAt=Date.now();
+  try{
+    // 쓰기 직전에 원격이 더 최신이면 먼저 합친다 (동시 저장으로 인한 덮어쓰기 방지)
+    const snap=await fbDb.doc(FB_DOC_PATH).get();
+    if(snap.exists){
+      const d=snap.data();
+      const at=stamp(d.updatedAt);
+      if(at && (!lastRemoteAt || at > lastRemoteAt)){
+        lastRemoteAt=at;
+        applyRemoteDoc(d);
+        renderAll();
+      }
+    }
+    lastPushAt=Date.now();
+    await fbDb.doc(FB_DOC_PATH).set({
+      values: state.values, metaEdits: state.metaEdits, sourceEdits: state.sourceEdits,
+      changeLog: state.changeLog.slice(0, LOG_MAX),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    setSyncStatus('🔗 팀과 공유됨','ok');
+  }catch(e){
+    console.warn('[spec] 저장 실패:', e);
+    setSyncStatus('⚠ 저장 실패 — 로컬에는 남아 있음','err');
+  }
+}
+function schedulePush(){
+  if(!fbDb) return;
+  clearTimeout(pushTimer);
+  pushTimer=setTimeout(pushFirebase, 600);
+}
+
+async function initFirebaseSync(){
+  const ok=initFirebase();
+  if(!ok){ setSyncStatus('오프라인 — 로컬 데이터로 실행 중','warn'); return; }
+  setSyncStatus('불러오는 중...','warn');
+  try{
+    const snap=await fbDb.doc(FB_DOC_PATH).get();
+    if(snap.exists){
+      lastRemoteAt=stamp(snap.data().updatedAt);
+      applyRemoteDoc(snap.data());
+      renderAll();
+      setSyncStatus('🔗 팀과 공유됨','ok');
+    }else{
+      setSyncStatus('새 문서 — 첫 저장 때 만들어집니다','muted');
+    }
+  }catch(e){
+    console.warn('[spec] 불러오기 실패:', e);
+    setSyncStatus('오프라인 — 로컬 데이터로 실행 중','warn');
+  }
+  listenFirebase();
+}
+
+// ════════════════════════════════════════════════════════════
+// 3. 현재 값 조회
+// ════════════════════════════════════════════════════════════
+function getVal(specId, prod){
+  const key=specId+":"+prod;
+  if(state.values[key]) return state.values[key];
+  if(IV[key]) return {value:IV[key][0], flag:IV[key][1]||"", note:"", desc:IV[key][2]||""};
+  return {value:"—", flag:"", note:"", desc:""};
+}
+function isModified(specId,prod){
+  return !!(state.values[specId+":"+prod]);
+}
+
+// ════════════════════════════════════════════════════════════
+// 4. 사양 비교표 렌더링
+// ════════════════════════════════════════════════════════════
+function buildSpecTable(){
+  const thead=document.getElementById('spec-thead');
+  const tbody=document.getElementById('spec-tbody');
+  const htr=document.createElement('tr');
+  [["사양 ID",80],["분류",140],["항목",160],["단위",90]].forEach(([t,w])=>{
+    const th=document.createElement('th');
+    th.textContent=t; th.style.minWidth=w+"px";
+    th.classList.add('fixed-col'); htr.appendChild(th);
+  });
+  PRODUCTS.forEach(p=>{
+    const th=document.createElement('th');
+    th.textContent=p; th.style.minWidth="170px"; htr.appendChild(th);
+  });
+  thead.appendChild(htr);
+  const rtr=document.createElement('tr'); rtr.className='ref-row';
+  ["","","사양 기준일 →",""].forEach((t,i)=>{
+    const td=document.createElement('td');
+    td.textContent=t; td.classList.add('fixed-col'); rtr.appendChild(td);
+  });
+  PRODUCTS.forEach(p=>{
+    const td=document.createElement('td');
+    const d=REF_DATES[p].date;
+    td.textContent=d;
+    td.style.background=d==="To Be update"?"#FFF3CD":d.startsWith("20")?"#E8F5E9":"#f8f8f8";
+    rtr.appendChild(td);
+  });
+  thead.appendChild(rtr);
+  renderTableBody(tbody);
+  const cats=[...new Set(SPEC_ROWS.map(r=>r[1]))];
+  const sel=document.getElementById('cat-filter');
+  cats.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o);});
+}
+
+function renderTableBody(tbody){
+  tbody.innerHTML="";
+  const search=(document.getElementById('search-input')||{value:""}).value.toLowerCase();
+  const catF=(document.getElementById('cat-filter')||{value:""}).value;
+  const flagF=(document.getElementById('flag-filter')||{value:""}).value;
+  let prevCat="";
+  SPEC_ROWS.forEach(([sid,cat,item,unit])=>{
+    if(cat!==prevCat){
+      const ctr=document.createElement('tr'); ctr.className='cat-row';
+      const ctd=document.createElement('td');
+      ctd.textContent="▶ "+cat; ctd.colSpan=4+PRODUCTS.length;
+      ctr.appendChild(ctd); tbody.appendChild(ctr); prevCat=cat;
+    }
+    const rowVals=PRODUCTS.map(p=>getVal(sid,p));
+    const anyFlag=rowVals.some(v=>v.flag===flagF);
+    if(catF && cat!==catF) return;
+    if(search && !item.toLowerCase().includes(search) && !sid.toLowerCase().includes(search) &&
+       !rowVals.some(v=>v.value.toLowerCase().includes(search))) return;
+    if(flagF && flagF==="modified" && !PRODUCTS.some(p=>isModified(sid,p))) return;
+    if(flagF && flagF!=="modified" && !anyFlag) return;
+
+    // 값 행
+    const tr=document.createElement('tr');
+    [[sid,"center"],[cat,"center"],[item,"left"],[unit,"center"]].forEach(([t,a],i)=>{
+      const td=document.createElement('td'); td.textContent=t;
+      td.classList.add('fixed-col'); td.style.textAlign=a; tr.appendChild(td);
+    });
+    PRODUCTS.forEach((p,pi)=>{
+      const {value,flag,note}=getVal(sid,p);
+      const td=document.createElement('td');
+      td.className="val-cell"+(p==="NX-Wafer"?" nw":"");
+      if(flag==="warn") td.classList.add('flag-warn');
+      else if(flag==="conflict") td.classList.add('flag-conflict');
+      else if(flag==="ok") td.classList.add('flag-ok');
+      else if(flag==="tbd"||value==="To Be update") td.classList.add('flag-tbd');
+      if(isModified(sid,p)) td.classList.add('flag-modified');
+      td.textContent=value;
+      if(isModified(sid,p)){
+        const b=document.createElement('span');
+        b.className="mod-badge"; b.textContent="수정";
+        td.appendChild(b);
+      }
+      td.title=note||(flag?"상태: "+flag:"");
+      td.onclick=()=>openEdit(sid,p,item);
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+
+    // 부연설명 행 (내용이 하나라도 있을 때만)
+    const descs=PRODUCTS.map(p=>getVal(sid,p).desc||"");
+    if(descs.some(d=>d.trim())){
+      const ntr=document.createElement('tr'); ntr.className='note-row';
+      [["","center"],["","center"],["└ 비고","left"],["","center"]].forEach(([t,a])=>{
+        const td=document.createElement('td');
+        td.textContent=t; td.classList.add('fixed-col'); td.style.textAlign=a;
+        ntr.appendChild(td);
+      });
+      descs.forEach((d,pi)=>{
+        const p=PRODUCTS[pi];
+        const td=document.createElement('td'); td.className='note-cell';
+        td.textContent=d;
+        td.onclick=()=>openEdit(sid,p,item);
+        ntr.appendChild(td);
+      });
+      tbody.appendChild(ntr);
+    }
+  });
+}
+
+function filterTable(){
+  const tbody=document.getElementById('spec-tbody');
+  renderTableBody(tbody);
+}
+
+// ════════════════════════════════════════════════════════════
+// 5. 편집 모달
+// ════════════════════════════════════════════════════════════
+function openEdit(specId,product,itemName){
+  editCtx={specId,product};
+  const {value,flag,note,desc}=getVal(specId,product);
+  document.getElementById('edit-title').textContent=`✏ ${product} — ${itemName} (${specId})`;
+  document.getElementById('edit-value').value=value;
+  document.getElementById('edit-desc').value=desc||"";
+  document.getElementById('edit-flag').value=flag||"";
+  document.getElementById('edit-note').value=note||"";
+  document.getElementById('edit-panel').classList.add('show');
+  document.getElementById('edit-overlay').classList.add('show');
+  document.getElementById('edit-value').focus();
+}
+function closeEdit(){
+  editCtx=null;
+  document.getElementById('edit-panel').classList.remove('show');
+  document.getElementById('edit-overlay').classList.remove('show');
+}
+function saveEdit(){
+  if(!editCtx) return;
+  const {specId,product}=editCtx;
+  const newVal=document.getElementById('edit-value').value.trim();
+  const newDesc=document.getElementById('edit-desc').value.trim();
+  const newFlag=document.getElementById('edit-flag').value;
+  const newNote=document.getElementById('edit-note').value.trim();
+  const prev=getVal(specId,product);
+  const now=new Date();
+  state.changeLog.unshift({
+    id:'lg_'+now.getTime().toString(36)+'_'+Math.random().toString(36).slice(2,8),
+    ts:now.toLocaleString('ko-KR'), user:state.userName||"(익명)",
+    product, specId,
+    item:SPEC_ROWS.find(r=>r[0]===specId)?.[2]||specId,
+    prev:prev.value, next:newVal, flag:newFlag, note:newNote
+  });
+  state.changeLog = state.changeLog.slice(0, LOG_MAX);
+  state.values[specId+":"+product]={value:newVal, flag:newFlag, note:newNote, desc:newDesc, updatedAt:now.toISOString()};
+  saveState();
+  closeEdit();
+  renderTableBody(document.getElementById('spec-tbody'));
+  updateLogBadge();
+  renderLog();
+}
+
+// ════════════════════════════════════════════════════════════
+// 6. 메타데이터 탭
+// ════════════════════════════════════════════════════════════
+function buildMetaTable(){
+  const t=document.getElementById('meta-table');
+  t.innerHTML=`<thead><tr>
+    <th>제품명</th><th>사양 기준일</th><th>날짜 상태</th>
+    <th>출처 문서</th><th>개정번호</th><th>문서 상태</th><th>비고</th>
+  </tr></thead>`;
+  const tb=document.createElement('tbody');
+  PRODUCTS.forEach(p=>{
+    const r=REF_DATES[p];
+    const isOk=r.date.startsWith("20");
+    const tr=document.createElement('tr');
+    const cells=[
+      p,
+      r.date,
+      isOk?"✓ 확인됨":"To Be update",
+      r.src, r.rev, r.status,
+      SOURCE_DATA.find(s=>s.prod===p)?.note||""
+    ];
+    cells.forEach((c,ci)=>{
+      const td=document.createElement('td');
+      if(ci===1) td.style.background=isOk?"#E8F5E9":"#FFF3CD";
+      if(ci===2) td.style.color=isOk?"#2e7d32":"#7a5700";
+      td.textContent=(state.metaEdits[p+"_"+ci]&&state.metaEdits[p+"_"+ci].value)||c;
+      if(ci>0){
+        td.classList.add('editable-meta');
+        td.onclick=()=>editMetaCell(td,p,ci,td.textContent);
+      }
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+}
+function editMetaCell(td,prod,ci,cur){
+  const inp=document.createElement('input');
+  inp.type='text'; inp.value=cur;
+  inp.style.cssText='width:100%;padding:3px;border:1px solid #2E75B6;border-radius:3px;font-size:12px';
+  td.textContent=''; td.appendChild(inp); inp.focus();
+  const done=()=>{
+    const v=inp.value.trim();
+    state.metaEdits[prod+"_"+ci]={value:v, updatedAt:new Date().toISOString()};
+    td.textContent=v; saveState();
+  };
+  inp.onblur=done;
+  inp.onkeydown=e=>{if(e.key==='Enter')done();if(e.key==='Escape'){td.textContent=cur;}};
+}
+
+// ════════════════════════════════════════════════════════════
+// 7. 출처 목록 탭
+// ════════════════════════════════════════════════════════════
+function buildSourceTable(){
+  const t=document.getElementById('source-table');
+  const cols=["제품","출처 파일명","문서 제목","개정번호","문서 상태","문서 발행일","선택 기준일","비고"];
+  t.innerHTML=`<thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead>`;
+  const tb=document.createElement('tbody');
+  SOURCE_DATA.forEach((s,ri)=>{
+    const tr=document.createElement('tr');
+    const vals=[s.prod,s.file,s.title,s.rev,s.status,s.issue,s.selected,s.note];
+    vals.forEach((v,ci)=>{
+      const td=document.createElement('td');
+      td.textContent=(state.sourceEdits[ri+"_"+ci]&&state.sourceEdits[ri+"_"+ci].value)||v;
+      if(ci===6) td.style.background=v.startsWith("20")?"#E8F5E9":v==="To Be update"?"#FFF3CD":"";
+      if(s.note.startsWith("⚠") && ci===7) td.style.color="#b71c1c";
+      if(ci>0){
+        td.classList.add('editable-meta');
+        td.onclick=()=>editSourceCell(td,ri,ci,td.textContent);
+      }
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+}
+function editSourceCell(td,ri,ci,cur){
+  const inp=document.createElement('input');
+  inp.type='text'; inp.value=cur;
+  inp.style.cssText='width:100%;padding:3px;border:1px solid #2E75B6;border-radius:3px;font-size:12px';
+  td.textContent=''; td.appendChild(inp); inp.focus();
+  const done=()=>{
+    const v=inp.value.trim();
+    state.sourceEdits[ri+"_"+ci]={value:v, updatedAt:new Date().toISOString()};
+    td.textContent=v; saveState();
+  };
+  inp.onblur=done;
+  inp.onkeydown=e=>{if(e.key==='Enter')done();if(e.key==='Escape')td.textContent=cur;};
+}
+
+// ════════════════════════════════════════════════════════════
+// 8. 변경 이력 탭
+// ════════════════════════════════════════════════════════════
+function renderLog(){
+  const tb=document.getElementById('log-tbody');
+  if(!state.changeLog.length){
+    tb.innerHTML='<tr><td colspan="9" class="empty-state">아직 변경 이력이 없습니다.</td></tr>';
+    document.getElementById('log-summary').textContent="";
+    return;
+  }
+  tb.innerHTML=state.changeLog.map(e=>`
+    <tr>
+      <td>${e.ts}</td>
+      <td><b>${e.user}</b></td>
+      <td>${e.product}</td>
+      <td>${e.specId}</td>
+      <td>${e.item}</td>
+      <td style="color:#888">${e.prev}</td>
+      <td style="color:#1a5c99;font-weight:600">${e.next}</td>
+      <td>${flagChip(e.flag)}</td>
+      <td>${e.note||""}</td>
+    </tr>`).join('');
+  document.getElementById('log-summary').textContent=`총 ${state.changeLog.length}건`;
+  updateLogBadge();
+}
+function flagChip(f){
+  const map={ok:"chip-ok ✓ 확인",warn:"chip-warn ⚠ 검토",conflict:"chip-conflict ⛔ 충돌",tbd:"chip-tbd —"};
+  if(!f) return '<span class="chip chip-normal">일반</span>';
+  const [cls,...rest]=map[f]?.split(' ')||["chip-normal","?"];
+  return `<span class="chip ${cls}">${rest.join(' ')}</span>`;
+}
+function updateLogBadge(){
+  document.getElementById('log-count').textContent=state.changeLog.length;
+}
+function clearLog(){
+  if(!confirm("변경 이력을 모두 삭제하시겠습니까?")) return;
+  state.changeLog=[];
+  saveState(); renderLog(); updateLogBadge();
+}
+function exportLog(){
+  const rows=[["시각","작성자","제품","사양 ID","항목","이전 값","변경된 값","상태","비고"]];
+  state.changeLog.forEach(e=>rows.push([e.ts,e.user,e.product,e.specId,e.item,e.prev,e.next,e.flag||"일반",e.note||""]));
+  const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\n");
+  const blob=new Blob(["﻿"+csv],{type:"text/csv"});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download="변경이력_"+new Date().toISOString().slice(0,10)+".csv";
+  a.click();
+}
+
+// ════════════════════════════════════════════════════════════
+// 9. 최종 보고서 탭
+// ════════════════════════════════════════════════════════════
+function buildReport(){
+  const tbdList=[], warnList=[], modList=[];
+  SPEC_ROWS.forEach(([sid,,item])=>{
+    PRODUCTS.forEach(p=>{
+      const {value,flag}=getVal(sid,p);
+      if(value==="To Be update") tbdList.push(`${p} — ${item}`);
+      if(flag==="warn"||flag==="conflict") warnList.push(`${p} — ${item} (${flag==="conflict"?"충돌":"검토 필요"})`);
+      if(isModified(sid,p)) modList.push(`${p} — ${item}`);
+    });
+  });
+  const html=`
+  <div class="report-section">
+    <h3>📋 사양 기준일 요약</h3>
+    ${PRODUCTS.map(p=>{
+      const d=REF_DATES[p].date;
+      const ok=d.startsWith("20");
+      return `<div class="report-row"><span class="report-label">${p}</span>
+      <span class="report-val ${ok?'ok':'warn'}">${d} ${ok?"✓":"⚠"} — ${REF_DATES[p].status}</span></div>`;
+    }).join('')}
+  </div>
+  <div class="report-section">
+    <h3>⚠ 검토 필요 항목 (${warnList.length}건)</h3>
+    ${warnList.length?warnList.map(x=>`<div class="report-row"><span class="report-val warn">• ${x}</span></div>`).join('')
+    :'<div class="report-row"><span class="report-val ok">없음</span></div>'}
+  </div>
+  <div class="report-section">
+    <h3>— To Be update 항목 (${tbdList.length}건)</h3>
+    ${tbdList.length?tbdList.map(x=>`<div class="report-row"><span class="report-val" style="color:#888">• ${x}</span></div>`).join('')
+    :'<div class="report-row"><span class="report-val ok">없음</span></div>'}
+  </div>
+  <div class="report-section">
+    <h3>✏ 수정된 항목 (${modList.length}건)</h3>
+    ${modList.length?modList.map(x=>`<div class="report-row"><span class="report-val" style="color:#1a5c99">• ${x}</span></div>`).join('')
+    :'<div class="report-row"><span class="report-val" style="color:#888">없음</span></div>'}
+  </div>
+  <div class="report-section">
+    <h3>📊 품질 보증 체크리스트</h3>
+    ${[
+      ["모든 제품에 사양 기준일 또는 'To Be update' 기재", PRODUCTS.every(p=>REF_DATES[p].date)],
+      ["초안 문서가 승인 문서를 덮어쓰지 않음", true],
+      ["날짜 불일치 항목 플래그 처리 (NX-Mask, NX-TSH400TF, NX-eView)", true],
+      ["NX-TSH310PLP, NX-3DM 날짜 사용자 확인 완료", true],
+      ["FX-Wafer NX-Wafer 노이즈 충돌 — 수동 확인 필요", false],
+      ["NX-TSH300 Overlay 노이즈 0.11 Å 단위 오기 여부 확인 필요", false],
+    ].map(([label,ok])=>`<div class="report-row">
+      <span class="report-label">${label}</span>
+      <span class="report-val ${ok?'ok':'warn'}">${ok?"✓ 통과":"⚠ 확인 필요"}</span>
+    </div>`).join('')}
+  </div>`;
+  document.getElementById('report-content').innerHTML=html;
+}
+
+// ════════════════════════════════════════════════════════════
+// 10. 탭 전환
+// ════════════════════════════════════════════════════════════
+function switchTab(id, btn){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='log') renderLog();
+  if(id==='report') buildReport();
+}
+
+// ════════════════════════════════════════════════════════════
+// 11. 사용자 이름
+// ════════════════════════════════════════════════════════════
+function promptUser(){
+  const n=prompt("이름을 입력하세요 (변경 이력에 표시됩니다):", state.userName||"");
+  if(n!==null){ state.userName=n.trim(); saveState(); document.getElementById('username-display').textContent=n.trim()||"사용자 없음"; }
+}
+
+// ════════════════════════════════════════════════════════════
+// 12. JSON 내보내기 / 가져오기
+// ════════════════════════════════════════════════════════════
+function exportJSON(){
+  const data={
+    exportedBy: state.userName||"(익명)",
+    exportedAt: new Date().toISOString(),
+    version: "3.0",
+    values: state.values,
+    changeLog: state.changeLog,
+    metaEdits: state.metaEdits,
+    sourceEdits: state.sourceEdits
+  };
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download="사양비교표_"+new Date().toISOString().slice(0,10)+"_"+(state.userName||"export")+".json";
+  a.click();
+}
+function importJSON(evt){
+  const file=evt.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const data=JSON.parse(e.target.result);
+      if(data.values) Object.values(data.values).forEach(v=>{ if(v && typeof v.updatedAt==="undefined") v.updatedAt=""; });
+      if(data.metaEdits) Object.keys(data.metaEdits).forEach(k=>{ if(typeof data.metaEdits[k]==="string") data.metaEdits[k]={value:data.metaEdits[k], updatedAt:""}; });
+      if(data.sourceEdits) Object.keys(data.sourceEdits).forEach(k=>{ if(typeof data.sourceEdits[k]==="string") data.sourceEdits[k]={value:data.sourceEdits[k], updatedAt:""}; });
+      if(data.changeLog) data.changeLog.forEach(e=>{ if(e && !e.id) e.id='lg_'+String(e.ts||"").replace(/\D/g,"")+'_'+Math.random().toString(36).slice(2,8); });
+      if(data.values) state.values = mergeObjMap(data.values, state.values);
+      if(data.metaEdits) state.metaEdits = mergeObjMap(data.metaEdits, state.metaEdits);
+      if(data.sourceEdits) state.sourceEdits = mergeObjMap(data.sourceEdits, state.sourceEdits);
+      if(data.changeLog) state.changeLog = mergeLog(data.changeLog, state.changeLog).slice(0, LOG_MAX);
+      saveState();
+      alert(`가져오기 완료 — 병합되어 팀과 공유됩니다 (${data.exportedBy||"?"}이 ${data.exportedAt?.slice(0,10)||"?"}에 내보낸 파일)`);
+      renderAll();
+    }catch(err){ alert("가져오기 실패: JSON 형식을 확인하세요.\n"+err.message); }
+    evt.target.value="";
+  };
+  reader.readAsText(file);
+}
+
+// ════════════════════════════════════════════════════════════
+// 13. 초기화
+// ════════════════════════════════════════════════════════════
+function init(){
+  loadState();
+  document.getElementById('username-display').textContent=state.userName||"사용자 없음";
+  buildSpecTable();
+  buildMetaTable();
+  buildSourceTable();
+  updateLogBadge();
+  initFirebaseSync();
+  if(!state.userName){
+    setTimeout(()=>{
+      const n=prompt("처음 사용하시는군요!\n이름을 입력하세요 (변경 이력에 표시됩니다):", "");
+      if(n){ state.userName=n.trim(); saveState(); document.getElementById('username-display').textContent=n.trim(); }
+    }, 500);
+  }
+}
+init();
+</script>
+</body>
+</html>

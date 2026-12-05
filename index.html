@@ -16,6 +16,187 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<!-- 메모 리치 에디터 — activity-update/tracker 보드의 memo-editor.js와 완전히 같은 코드다.
+     index.html은 서버 없이 그냥 열어야 해서(file://), 외부 스크립트로는 못 불러온다 — 같은 폴더여도
+     Chrome이 file://에서 로컬 <script src>를 막는다(ERR_ACCESS_DENIED, 2026-11-28 확인). 그래서 내용을
+     그대로 복사해 넣었다. memo-editor.js를 고치면 이 블록도 같이 고쳐야 한다. -->
+<script>
+(function () {
+  if (document.getElementById('neStyle')) return;
+  const s = document.createElement('style');
+  s.id = 'neStyle';
+  s.textContent = `
+    .ne-btn { background:none; border:1px solid transparent; border-radius:4px;
+      padding:4px 7px; cursor:pointer; font-family:inherit; font-size:13px;
+      color:var(--text-secondary); transition:background 0.1s,color 0.1s,border-color 0.1s;
+      display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px; }
+    .ne-btn:hover { background:var(--accent-light); border-color:var(--border); color:var(--accent); }
+    .ne-btn.ne-color { width:18px;height:18px;min-width:18px;border-radius:50%;
+      background:var(--nc,#eee);border:1.5px solid transparent;padding:0;margin:0 2px; }
+    .ne-btn.ne-color:hover { border-color:#888;transform:scale(1.2); }
+    .ne-btn[title="전체 지우기"]:hover { background:var(--red-light,#fee2e2); color:var(--red,#ef4444); }
+    #notesEditor h3, #memoModalEditor h3, #pMemoEditor h3 { font-size:15px; font-weight:600; margin:10px 0 4px; color:var(--text-primary); }
+    #notesEditor p, #memoModalEditor p, #pMemoEditor p { margin:2px 0; }
+    #notesEditor ul, #notesEditor ol, #memoModalEditor ul, #memoModalEditor ol, #pMemoEditor ul, #pMemoEditor ol { margin:4px 0 4px 20px; }
+    #notesEditor .note-entry-header, #memoModalEditor .note-entry-header, #pMemoEditor .note-entry-header {
+      display:flex; align-items:center; gap:7px; margin:12px 0 4px;
+      padding:5px 10px; background:var(--surface-2); border-radius:6px;
+    }
+    #notesEditor .note-entry-header:first-child, #memoModalEditor .note-entry-header:first-child, #pMemoEditor .note-entry-header:first-child { margin-top:0; }
+    #notesEditor .note-entry-header button:hover, #memoModalEditor .note-entry-header button:hover, #pMemoEditor .note-entry-header button:hover { background:var(--red-light,#fee2e2); color:var(--red,#ef4444); }
+  `;
+  document.head.appendChild(s);
+})();
+
+function _meEsc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function nfmt(cmd, val, editorId) {
+  document.getElementById(editorId || 'notesEditor')?.focus();
+  document.execCommand(cmd, false, val || null);
+}
+
+// 노트 안에 "+ 새 항목"으로 넣은 contenteditable=false 블록(이니셜+날짜)을 Backspace/Delete로
+// 못 지우는 문제 두 가지를 처리한다.
+// 1) 그 블록이 포함된 범위가 선택된 상태 — execCommand('delete')가 조용히 실패하므로
+//    Range.deleteContents()로 직접 지운다.
+// 2) 커서만 있고(선택 범위 없음) 그 블록 바로 앞/뒤에 커서가 있는 상태 — contenteditable=false
+//    블록은 일반 문자 취급이 안 돼서 브라우저 기본 삭제가 아무 것도 못 지우는 경우가 있어,
+//    그 블록을 직접 찾아서 제거한다.
+function handleNoteEditorDeleteKey(e) {
+  if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+  const editor = e.currentTarget;
+  const sel = window.getSelection();
+  if (!sel.rangeCount) return;
+  const range = sel.getRangeAt(0);
+  if (!editor.contains(range.commonAncestorContainer)) return;
+
+  if (!sel.isCollapsed) {
+    e.preventDefault();
+    range.deleteContents();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return;
+  }
+
+  const dir = e.key === 'Backspace' ? -1 : 1;
+  const header = findAdjacentNoteHeader(editor, range, dir);
+  if (header) {
+    e.preventDefault();
+    header.remove();
+  }
+}
+
+// range가 collapse된 지점이 editor 직계 자식 블록의 맨 앞(dir=-1)/맨 뒤(dir=1) 경계에 있고,
+// 그 방향의 형제 블록이 note-entry-header이면 그 요소를 반환한다.
+function findAdjacentNoteHeader(editor, range, dir) {
+  let block = range.startContainer;
+  while (block && block !== editor && block.parentNode !== editor) block = block.parentNode;
+  if (!block || block === editor || !editor.contains(block)) return null;
+
+  const edgeRange = document.createRange();
+  edgeRange.selectNodeContents(block);
+  edgeRange.collapse(dir === -1);
+  const atEdge = range.compareBoundaryPoints(
+    dir === -1 ? Range.START_TO_START : Range.END_TO_END, edgeRange
+  ) === 0;
+  if (!atEdge) return null;
+
+  const candidate = dir === -1 ? block.previousElementSibling : block.nextElementSibling;
+  return (candidate && candidate.classList && candidate.classList.contains('note-entry-header'))
+    ? candidate : null;
+}
+
+function insertNoteEntry(pid, initials, color, editorId) {
+  const editor = document.getElementById(editorId || 'notesEditor');
+  if (!editor) return;
+  const today = new Date();
+  const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  // 커서가 이미 이 에디터 안에 있으면 그 위치에 바로 삽입(연결)하고, 밖에 있었을 때만(처음 클릭 등) 맨 끝으로
+  const sel = window.getSelection();
+  let cursorInEditor = false;
+  if (sel.rangeCount > 0) {
+    cursorInEditor = editor.contains(sel.getRangeAt(0).commonAncestorContainer);
+  }
+  editor.focus();
+  if (!cursorInEditor) {
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+  document.execCommand('insertHTML', false,
+    `<div class="note-entry-header" style="--entry-color:${color};" contenteditable="false">
+      <span style="width:22px;height:22px;border-radius:50%;background:${color};color:white;
+        font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;">
+        ${_meEsc(initials.slice(0, 2))}</span>
+      <input type="date" value="${dateStr}"
+        onchange="void 0"
+        style="flex-shrink:0;min-width:0;width:118px;border:none;background:transparent;font-size:12px;color:var(--text-muted);
+          font-family:inherit;cursor:pointer;outline:none;"
+        contenteditable="false" />
+      <button type="button" class="note-entry-delete-btn" onclick="removeNoteEntry(this,'${pid}','${editorId || 'notesEditor'}')" title="이 항목 삭제"
+        style="flex-shrink:0;margin-left:auto;background:var(--surface);border:1px solid var(--border);color:var(--text-secondary);cursor:pointer;
+          font-size:14px;font-weight:700;line-height:1;width:22px;height:22px;border-radius:50%;padding:0;">×</button>
+    </div><p>　</p>`
+  );
+  saveChecklistNotes(pid, editorId);
+}
+
+// 이 × 버튼이 생기기 전에 저장된 예전 항목(이니셜+날짜만 있고 버튼이 없는 것)에도
+// 화면에 표시될 때 자동으로 버튼을 붙여준다 (저장된 데이터 자체는 안 건드리고, 지우면 그때 갱신됨).
+function ensureNoteEntryDeleteButtons(editor, pid, editorId) {
+  if (!editor) return;
+  editor.querySelectorAll('.note-entry-header').forEach(header => {
+    if (header.querySelector('.note-entry-delete-btn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'note-entry-delete-btn';
+    btn.title = '이 항목 삭제';
+    btn.textContent = '×';
+    btn.style.cssText = 'flex-shrink:0;margin-left:auto;background:var(--surface);border:1px solid var(--border);color:var(--text-secondary);cursor:pointer;font-size:14px;font-weight:700;line-height:1;width:22px;height:22px;border-radius:50%;padding:0;';
+    btn.addEventListener('click', () => removeNoteEntry(btn, pid, editorId));
+    header.appendChild(btn);
+  });
+}
+
+function removeNoteEntry(btn, pid, editorId) {
+  const header = btn.closest('.note-entry-header');
+  if (!header) return;
+  header.remove();
+  saveChecklistNotes(pid, editorId);
+}
+
+// 텍스트와 "+"로 넣은 항목(이니셜+날짜)을 모두 한 번에 지운다.
+function clearNoteEditor(pid, editorId) {
+  const editor = document.getElementById(editorId || 'notesEditor');
+  if (!editor) return;
+  if (!editor.textContent.trim() && !editor.querySelector('.note-entry-header')) return; // 이미 비어있으면 확인창 생략
+  if (!confirm('메모 내용을 모두 지우시겠습니까?\n이 작업은 되돌릴 수 없습니다.')) return;
+  editor.innerHTML = '';
+  saveChecklistNotes(pid, editorId);
+}
+
+// 저장은 페이지가 올려둔 window.MemoDataAdapter에 맡긴다 — 어디서 편집하든 같은 함수를 거치므로,
+// 같은 pid를 보여주고 있는 다른 에디터(사이드 ↔ 플로팅 ↔ 보드)도 바로 맞춰 둔다.
+function saveChecklistNotes(pid, editorId) {
+  const editor = document.getElementById(editorId || 'notesEditor');
+  if (!editor) return;
+  const adapter = window.MemoDataAdapter;
+  if (!adapter) return;
+  const newVal = editor.innerHTML;
+  if ((adapter.load(pid) || '') === newVal) return;
+  adapter.save(pid, newVal);
+  ['notesEditor', 'memoModalEditor', 'pMemoEditor'].forEach(id => {
+    if (id === (editorId || 'notesEditor')) return;
+    const other = document.getElementById(id);
+    if (other && other.dataset.pid === pid) other.innerHTML = newVal;
+  });
+  if (adapter.onSaved) adapter.onSaved(pid, newVal);
+}
+</script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap');
   @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
@@ -1208,6 +1389,51 @@
   .modal input:focus, .modal textarea:focus { border-color: var(--accent); outline: none; }
   .modal textarea { resize:vertical; height:70px; }
   .modal-actions { display:flex; justify-content:flex-end; gap:6px; margin-top:18px; border-top:1px solid var(--border); padding-top:14px; }
+
+  /* 통합 보기 — TW Project Manager 체크리스트 + 그 이름을 쓰는 Activity Update 기록을 한 화면에 */
+  .combined-modal-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,0.50);
+    display:none; align-items:center; justify-content:center; z-index:350;
+  }
+  .combined-modal-overlay.show { display:flex; }
+  .combined-modal {
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+    width:920px; max-width:95%; max-height:88vh; overflow-y:auto; padding:22px 26px;
+  }
+  .combined-modal h2 { margin:0 0 2px; font-size:17px; font-weight:600; color: var(--text-primary); }
+  .combined-modal .sub { font-size:12px; color: var(--text-muted); margin-bottom:6px; }
+  .combined-modal .cv-head { display:flex; align-items:flex-start; gap:8px; }
+  .combined-modal .cv-close {
+    background:none; border:none; cursor:pointer; color: var(--text-muted);
+    font-size:20px; line-height:1; padding:0 2px; margin-left:auto;
+  }
+  .combined-modal .cv-close:hover { color: var(--text-primary); }
+  .combined-modal .section-title {
+    display:flex; align-items:center; color: var(--text-muted);
+    margin:22px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--border); cursor:default;
+  }
+  .combined-modal .au-row { border:1px solid var(--border); border-radius:6px; padding:10px 14px; margin-bottom:10px; }
+  .combined-modal .au-owner { font-size:12px; font-weight:700; color: var(--accent); margin-bottom:8px; }
+  .combined-modal .au-field { margin-bottom:8px; }
+  .combined-modal .au-field label {
+    font-size:10px; color: var(--text-muted); text-transform:uppercase; letter-spacing:.4px;
+    display:block; margin-bottom:3px;
+  }
+  .combined-modal .au-line { font-size:13px; color: var(--text-primary); padding:2px 0; }
+  .combined-modal .au-meta { font-size:10.5px; color: var(--text-muted); margin-left:7px; }
+  .combined-modal .au-empty { color: var(--text-muted); font-size:13px; padding:16px 0; text-align:center; }
+  .combined-modal-actions { display:flex; justify-content:flex-end; margin-top:18px; border-top:1px solid var(--border); padding-top:14px; }
+  /* 메모는 저장된 서식 있는 HTML을 그대로 보여준다 — 읽기 전용이라 클릭해도 아무 것도 안 되게 막는다
+     (저장된 메모 안에 "항목 삭제" × 버튼이 들어 있을 수 있어, 그게 여기서 눌려 실제 데이터가 지워지면 안 되므로) */
+  .cv-memo-content { pointer-events: none; }
+  .cv-memo-content h3 { font-size: 14px; font-weight: 600; margin: 10px 0 4px; color: var(--text-primary); }
+  .cv-memo-content p { margin: 2px 0; font-size: 13px; }
+  .cv-memo-content ul, .cv-memo-content ol { margin: 4px 0 4px 20px; font-size: 13px; }
+  .cv-memo-content .note-entry-header {
+    display: flex; align-items: center; gap: 7px; margin: 12px 0 4px;
+    padding: 5px 10px; background: var(--surface-2); border-radius: 6px;
+  }
+  .cv-memo-content .note-entry-header:first-child { margin-top: 0; }
 </style>
 </head>
 <body>
@@ -1284,6 +1510,7 @@
     </div>
     <div style="display:flex;align-items:center;gap:10px;margin:0 0 12px 2px;">
       <p style="font-size:18px;font-weight:600;color:var(--text-secondary);margin:0;letter-spacing:-0.2px;">In Active</p>
+      <span id="activeCount" style="font-size:14px;color:var(--text-muted);"></span>
       <button onclick="openHistoryPanel()" title="수정 이력" style="background:none;border:none;cursor:pointer;color:var(--text-muted);padding:4px;border-radius:6px;display:flex;align-items:center;transition:all 0.13s;" onmouseover="this.style.background='var(--surface-2)';this.style.color='var(--text-secondary)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><polyline points="12 7 12 12 15 15"/></svg></button>
       <button onclick="openRequestPanel()" title="Request" style="background:none;border:none;cursor:pointer;color:var(--text-muted);padding:4px;border-radius:6px;display:flex;align-items:center;transition:all 0.13s;" onmouseover="this.style.background='var(--surface-2)';this.style.color='var(--text-secondary)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/></svg></button>
       <button onclick="captureToRecord('status', this)" title="캡처 — 현재 화면을 Record 페이지에 저장" style="background:none;border:none;cursor:pointer;color:var(--text-muted);padding:4px;border-radius:6px;display:flex;align-items:center;transition:all 0.13s;" onmouseover="this.style.background='var(--surface-2)';this.style.color='var(--text-secondary)'" onmouseout="this.style.background='none';this.style.color='var(--text-muted)'"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
@@ -1733,6 +1960,7 @@
 <div id="page-optask" style="display:none;" class="container">
   <div style="display:flex;align-items:center;gap:16px;margin:0 0 12px;position:relative;">
     <h2 style="font-size:21px;font-weight:500;color:var(--text-primary);margin:0;letter-spacing:-0.3px;">Operational Task</h2>
+    <span id="opCount" style="font-size:14px;color:var(--text-muted);"></span>
     <div class="page-nav" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);">
       <button onclick="goHome()" title="홈 — Status 페이지" style="background:none;border:none;cursor:pointer;padding:2px 4px;display:inline-flex;align-items:center;color:rgba(255,255,255,0.75);margin-right:4px;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
@@ -1947,6 +2175,26 @@
     <div class="memo-modal-actions">
       <button class="btn-ghost" onclick="closeMemoModal()">닫기</button>
     </div>
+  </div>
+</div>
+
+<!-- 통합 보기 — Product 이름 옆 아이콘으로 연다. TW Project Manager 표 정보 + 메모 + 그 이름을
+     projectId로 가져다 쓰는 Activity Update 기록(tw-pm/activity-update)을 먼저 보여주고,
+     체크리스트는 맨 아래에 둔다. -->
+<div class="combined-modal-overlay" id="combinedViewOverlay">
+  <div class="combined-modal">
+    <div class="cv-head">
+      <div><h2 id="cvTitle">Product</h2><div class="sub" id="cvSub"></div></div>
+      <button class="cv-close" onclick="closeCombinedView()" title="닫기">×</button>
+    </div>
+    <div class="section-title" title="TW Project Manager"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></div>
+    <div id="cvFields"></div>
+    <div class="section-title" title="메모"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></div>
+    <div id="cvMemo" class="cv-memo-content"></div>
+    <div class="section-title" title="Activity Update"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg></div>
+    <div id="cvActivity"></div>
+    <div class="section-title" title="Checklist"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 7 5 9 9 5"/><line x1="13" y1="7" x2="21" y2="7"/><polyline points="3 15 5 17 9 13"/><line x1="13" y1="15" x2="21" y2="15"/></svg></div>
+    <div id="cvKanban"></div>
   </div>
 </div>
 
@@ -4445,6 +4693,7 @@ function renderDashboard(switchView = true) {
     !['M','Q','Y'].some(t => (p.boardTypes||[]).includes(t)) &&
     matchesStatusPage(p)
   );
+  document.getElementById('activeCount').textContent = `${mainProjects.length}개`;
   const chkAll = document.getElementById('chkAll');
   const allSel  = mainProjects.every(p => p.selected !== false);
   const noneSel = mainProjects.every(p => p.selected === false);
@@ -4482,6 +4731,7 @@ function renderDashboard(switchView = true) {
             onblur="saveField('${p.id}','name',this.value)"
             onkeydown="if(event.key==='Enter')this.blur()" />
           <span class="name-badges">${renderNewHoldBadges(p)}</span>
+          <button class="btn-icon" onclick="openCombinedView('${p.id}')" title="통합 보기 — 체크리스트 + Activity Update"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
         </div>
       </td>
       <td data-field="customer">
@@ -5570,28 +5820,20 @@ function addCpYInlineRow() {
 
 function addInlineRow() {
   const newP = _newBlankProject();
-  // 리소스 필터가 켜진 상태에서는 resource가 빈 새 행이 필터에 가려져
-  // 추가가 안 된 것처럼 보이므로, 새 행이 보이도록 보정한다.
-  if (_statusResourceFilter.size > 0 && !matchesResourceFilter(newP)) {
-    const realSel = [..._statusResourceFilter].filter(n => n !== STATUS_BLANK_RESOURCE);
-    if (realSel.length === 1) {
-      // 리소스 1명만 필터 중이면 새 행에 그 리소스를 미리 채워 필터 안에서 보이게
-      newP.resource = realSel[0];
-    } else {
-      // 여러 명/미배정 등 애매한 경우엔 새 행이 보이도록 필터를 해제
-      _statusResourceFilter.clear();
-    }
-  }
+  // 리소스/BU/진행률 등 필터가 걸려 있으면 새 빈 행이 조건에 안 맞아 추가돼도 안 보일 수 있다 —
+  // "+"를 눌렀을 때는 항상 바로 보이는 게 먼저이므로 필터를 전부 초기화한다. 정리는 이동(Move)으로 하면 된다.
+  Object.values(MF_FILTERS).forEach(f => f.selected.clear());
+  _statusResourceFilter.clear();
   projects.push(newP);
   saveProjects();
   renderDashboard();
-  // Focus first input of new row
+  // 새로 만든 행을 찾아 포커스한다 — ON HOLD/deprioritized 행은 맨 아래로 재정렬되므로
+  // "표의 마지막 행"이 꼭 새로 만든 행은 아니다. id로 정확히 찾는다.
   const tbody = document.getElementById('projectTbody');
-  const rows = tbody.querySelectorAll('tr[data-pid]');
-  if (rows.length) {
-    const lastRow = rows[rows.length - 1];
-    lastRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const inp = lastRow.querySelector('input.cell-input');
+  const newRow = tbody.querySelector(`tr[data-pid="${newP.id}"]`);
+  if (newRow) {
+    newRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const inp = newRow.querySelector('input.cell-input');
     if (inp) setTimeout(() => inp.focus(), 150);
   }
 }
@@ -6599,6 +6841,59 @@ function findAnyProject(id) {
   if (p) return { p, isOp: true };
   return { p: null, isOp: false };
 }
+
+/* ── 통합 보기 — Product 이름 옆 아이콘. TW Project Manager 표 정보 + 메모를 먼저 보여주고,
+   같은 이름을 projectId로 가져다 쓰는 Activity Update 보드의 기록을 이어서, 체크리스트(읽기 전용)는
+   맨 아래에 둔다. Activity Update 쪽은 쓰지 않고 한 번만 읽어온다 — 그 보드 자체는 다른 문서(tw-pm/activity-update)다. */
+function cvFieldsHTML(p) {
+  const row = (k, v) => v ? '<div class="au-field"><label>' + k + '</label><div class="au-line">' + escapeHtml(v) + '</div></div>' : '';
+  const html = row('BU', p.bu) + row('Customer', p.customer) + row('Publication', p.publication) +
+    row('Publication Count', p.publicationCount != null && p.publicationCount !== '' ? String(p.publicationCount) : '') +
+    row('Purpose', p.purpose) + row('Target Date', p.targetDate);
+  return html || '<div class="au-empty">정보 없음</div>';
+}
+async function openCombinedView(id) {
+  const { p } = findAnyProject(id);
+  if (!p) return;
+  document.getElementById('cvTitle').textContent = p.name || '(이름 없음)';
+  document.getElementById('cvSub').textContent = [p.bu, p.customer].filter(Boolean).join(' · ');
+  document.getElementById('cvFields').innerHTML = cvFieldsHTML(p);
+  document.getElementById('cvMemo').innerHTML = p.checklistNotes || '<div class="au-empty">메모가 없습니다.</div>';
+  document.getElementById('cvKanban').innerHTML = buildKanbanReadOnly(p);
+  document.getElementById('cvActivity').innerHTML = '<div class="au-empty">Activity Update 불러오는 중...</div>';
+  document.getElementById('combinedViewOverlay').classList.add('show');
+
+  if (!fbDb) {
+    document.getElementById('cvActivity').innerHTML = '<div class="au-empty">오프라인 — Activity Update를 불러올 수 없습니다.</div>';
+    return;
+  }
+  try {
+    const snap = await fbDb.doc('tw-pm/activity-update').get();
+    const rows = (snap.exists && Array.isArray(snap.data().rows)) ? snap.data().rows : [];
+    const mine = rows.filter(r => r && r.projectId === id);
+    document.getElementById('cvActivity').innerHTML = mine.length
+      ? mine.map(combinedActivityRowHTML).join('')
+      : '<div class="au-empty">이 이름을 쓰는 Activity Update 기록이 없습니다.</div>';
+  } catch (e) {
+    document.getElementById('cvActivity').innerHTML =
+      '<div class="au-empty">불러오지 못했습니다 — ' + escapeHtml(e.message || '') + '</div>';
+  }
+}
+function combinedActivityRowHTML(r) {
+  const col = (key, label) => {
+    const list = r[key] || [];
+    if (!list.length) return '';
+    return '<div class="au-field"><label>' + label + '</label>' +
+      list.map(e => '<div class="au-line">' + escapeHtml(e.text || '') +
+        '<span class="au-meta">' + escapeHtml(String(e.at || '').replace('T', ' ').slice(0, 16)) +
+        (e.by ? ' · ' + escapeHtml(e.by) : '') + '</span></div>').join('') +
+      '</div>';
+  };
+  const body = col('thisWeek', 'This Week') + col('nextWeek', 'Next Week') + col('due', 'Due date');
+  return '<div class="au-row"><div class="au-owner">' + escapeHtml(r.owner || '담당자 미지정') + '</div>' +
+    (body || '<div style="color:var(--text-muted);font-size:13px;">기록 없음</div>') + '</div>';
+}
+function closeCombinedView() { document.getElementById('combinedViewOverlay').classList.remove('show'); }
 
 function openSidePanel(id) {
   sidePanelProjectId = id;
@@ -8099,6 +8394,7 @@ function makeBoardRowHTML(p) {
             onclick="event.stopPropagation();toggleSelected('${p.id}',this.checked)" />
           <button class="btn-side-open" onclick="openSidePanel('${p.id}')" title="체크리스트 보기"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
           <button class="btn-icon btn-icon-detail" onclick="showDetail('${p.id}')" title="체크리스트 상세보기"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="12" y2="17"/></svg></button>
+          <button class="btn-icon" onclick="openCombinedView('${p.id}')" title="통합 보기 — 체크리스트 + Activity Update"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
         </div>
       </td>
       <td><div class="product-cell"><input class="cell-input cell-input-name" value="${escapeHtml(p.name||'')}" placeholder="Product Model" onblur="saveField('${p.id}','name',this.value)" onkeydown="if(event.key==='Enter')this.blur()" /></div></td>
@@ -9500,183 +9796,25 @@ function renderChecklistNotes(p) {
   ensureNoteEntryDeleteButtons(document.getElementById('notesEditor'), p.id, 'notesEditor');
 }
 
-// 에디터 버튼 CSS
-if (!document.getElementById('neStyle')) {
-  const s = document.createElement('style');
-  s.id = 'neStyle';
-  s.textContent = `
-    .ne-btn { background:none; border:1px solid transparent; border-radius:4px;
-      padding:4px 7px; cursor:pointer; font-family:inherit; font-size:13px;
-      color:var(--text-secondary); transition:background 0.1s,color 0.1s,border-color 0.1s;
-      display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px; }
-    .ne-btn:hover { background:var(--accent-light); border-color:var(--border); color:var(--accent); }
-    .ne-btn.ne-color { width:18px;height:18px;min-width:18px;border-radius:50%;
-      background:var(--nc,#eee);border:1.5px solid transparent;padding:0;margin:0 2px; }
-    .ne-btn.ne-color:hover { border-color:#888;transform:scale(1.2); }
-    .ne-btn[title="전체 지우기"]:hover { background:var(--red-light,#fee2e2); color:var(--red,#ef4444); }
-    #notesEditor h3, #memoModalEditor h3 { font-size:15px; font-weight:600; margin:10px 0 4px; color:var(--text-primary); }
-    #notesEditor p, #memoModalEditor p { margin:2px 0; }
-    #notesEditor ul, #notesEditor ol, #memoModalEditor ul, #memoModalEditor ol { margin:4px 0 4px 20px; }
-    #notesEditor .note-entry-header, #memoModalEditor .note-entry-header {
-      display:flex; align-items:center; gap:7px; margin:12px 0 4px;
-      padding:5px 10px; background:var(--surface-2); border-radius:6px;
-    }
-    #notesEditor .note-entry-header:first-child, #memoModalEditor .note-entry-header:first-child { margin-top:0; }
-    #notesEditor .note-entry-header button:hover, #memoModalEditor .note-entry-header button:hover { background:var(--red-light,#fee2e2); color:var(--red,#ef4444); }
-  `;
-  document.head.appendChild(s);
-}
-
-function nfmt(cmd, val, editorId) {
-  document.getElementById(editorId || 'notesEditor')?.focus();
-  document.execCommand(cmd, false, val || null);
-}
-
-// 노트 안에 "+ 새 항목"으로 넣은 contenteditable=false 블록(이니셜+날짜)을 Backspace/Delete로
-// 못 지우는 문제 두 가지를 처리한다.
-// 1) 그 블록이 포함된 범위가 선택된 상태 — execCommand('delete')가 조용히 실패하므로
-//    Range.deleteContents()로 직접 지운다.
-// 2) 커서만 있고(선택 범위 없음) 그 블록 바로 앞/뒤에 커서가 있는 상태 — contenteditable=false
-//    블록은 일반 문자 취급이 안 돼서 브라우저 기본 삭제가 아무 것도 못 지우는 경우가 있어,
-//    그 블록을 직접 찾아서 제거한다.
-function handleNoteEditorDeleteKey(e) {
-  if (e.key !== 'Backspace' && e.key !== 'Delete') return;
-  const editor = e.currentTarget;
-  const sel = window.getSelection();
-  if (!sel.rangeCount) return;
-  const range = sel.getRangeAt(0);
-  if (!editor.contains(range.commonAncestorContainer)) return;
-
-  if (!sel.isCollapsed) {
-    e.preventDefault();
-    range.deleteContents();
-    // deleteContents()는 range를 삭제 지점에서 collapse 시킨다 — 그 위치에 커서를 유지해서 이어 쓸 수 있게 함
-    sel.removeAllRanges();
-    sel.addRange(range);
-    return;
+// 메모 에디터(nfmt/clearNoteEditor/insertNoteEntry/saveChecklistNotes 등)는 memo-editor.js로 옮겼다 —
+// activity-update/tracker 보드와 완전히 같은 코드를 쓴다. 이 앱의 저장 방식만 어댑터로 넘긴다.
+window.MemoDataAdapter = {
+  load(pid) {
+    const { p } = findAnyProject(pid);
+    return p ? (p.checklistNotes || '') : '';
+  },
+  save(pid, html) {
+    const { p, isOp } = findAnyProject(pid);
+    if (!p) return;
+    p.checklistNotes = html;
+    p.updatedAt = new Date().toISOString();
+    if (isOp) saveOpProjects(); else saveProjects();
+  },
+  onSaved(pid, html) {
+    const btn = document.querySelector(`.btn-memo[data-memo-for="${pid}"]`);
+    if (btn) btn.classList.toggle('has-memo', !!html.trim());
   }
-
-  const dir = e.key === 'Backspace' ? -1 : 1;
-  const header = findAdjacentNoteHeader(editor, range, dir);
-  if (header) {
-    e.preventDefault();
-    header.remove();
-  }
-}
-
-// range가 collapse된 지점이 editor 직계 자식 블록의 맨 앞(dir=-1)/맨 뒤(dir=1) 경계에 있고,
-// 그 방향의 형제 블록이 note-entry-header이면 그 요소를 반환한다.
-function findAdjacentNoteHeader(editor, range, dir) {
-  let block = range.startContainer;
-  while (block && block !== editor && block.parentNode !== editor) block = block.parentNode;
-  if (!block || block === editor || !editor.contains(block)) return null;
-
-  const edgeRange = document.createRange();
-  edgeRange.selectNodeContents(block);
-  edgeRange.collapse(dir === -1);
-  const atEdge = range.compareBoundaryPoints(
-    dir === -1 ? Range.START_TO_START : Range.END_TO_END, edgeRange
-  ) === 0;
-  if (!atEdge) return null;
-
-  const candidate = dir === -1 ? block.previousElementSibling : block.nextElementSibling;
-  return (candidate && candidate.classList && candidate.classList.contains('note-entry-header'))
-    ? candidate : null;
-}
-
-function insertNoteEntry(pid, initials, color, editorId) {
-  const editor = document.getElementById(editorId || 'notesEditor');
-  if (!editor) return;
-  const today = new Date();
-  const dateStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
-  // 커서가 이미 이 에디터 안에 있으면 그 위치에 바로 삽입(연결)하고, 밖에 있었을 때만(처음 클릭 등) 맨 끝으로
-  const sel = window.getSelection();
-  let cursorInEditor = false;
-  if (sel.rangeCount > 0) {
-    cursorInEditor = editor.contains(sel.getRangeAt(0).commonAncestorContainer);
-  }
-  editor.focus();
-  if (!cursorInEditor) {
-    const range = document.createRange();
-    range.selectNodeContents(editor);
-    range.collapse(false);
-    sel.removeAllRanges();
-    sel.addRange(range);
-  }
-  // 헤더 블록 삽입 (이니셜은 동그라미 배지 하나로만 — 중복 표시 안 함)
-  // Backspace/Delete로 안 지워지는 경우를 대비해, 항상 확실하게 지울 수 있는 × 버튼도 함께 넣는다.
-  const id = 'ne_' + Date.now();
-  document.execCommand('insertHTML', false,
-    `<div class="note-entry-header" style="--entry-color:${color};" contenteditable="false">
-      <span style="width:22px;height:22px;border-radius:50%;background:${color};color:white;
-        font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;">
-        ${escapeHtml(initials.slice(0,2))}</span>
-      <input type="date" value="${dateStr}" id="${id}"
-        onchange="void 0"
-        style="flex-shrink:0;min-width:0;width:118px;border:none;background:transparent;font-size:12px;color:var(--text-muted);
-          font-family:inherit;cursor:pointer;outline:none;"
-        contenteditable="false" />
-      <button type="button" class="note-entry-delete-btn" onclick="removeNoteEntry(this,'${pid}','${editorId || 'notesEditor'}')" title="이 항목 삭제"
-        style="flex-shrink:0;margin-left:auto;background:var(--surface);border:1px solid var(--border);color:var(--text-secondary);cursor:pointer;
-          font-size:14px;font-weight:700;line-height:1;width:22px;height:22px;border-radius:50%;padding:0;">×</button>
-    </div><p>　</p>`
-  );
-  saveChecklistNotes(pid, editorId);
-}
-
-// 이 × 버튼이 생기기 전에 저장된 예전 항목(이니셜+날짜만 있고 버튼이 없는 것)에도
-// 화면에 표시될 때 자동으로 버튼을 붙여준다 (저장된 데이터 자체는 안 건드리고, 지우면 그때 갱신됨).
-function ensureNoteEntryDeleteButtons(editor, pid, editorId) {
-  if (!editor) return;
-  editor.querySelectorAll('.note-entry-header').forEach(header => {
-    if (header.querySelector('.note-entry-delete-btn')) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'note-entry-delete-btn';
-    btn.title = '이 항목 삭제';
-    btn.textContent = '×';
-    btn.style.cssText = 'flex-shrink:0;margin-left:auto;background:var(--surface);border:1px solid var(--border);color:var(--text-secondary);cursor:pointer;font-size:14px;font-weight:700;line-height:1;width:22px;height:22px;border-radius:50%;padding:0;';
-    btn.addEventListener('click', () => removeNoteEntry(btn, pid, editorId));
-    header.appendChild(btn);
-  });
-}
-
-function removeNoteEntry(btn, pid, editorId) {
-  const header = btn.closest('.note-entry-header');
-  if (!header) return;
-  header.remove();
-  saveChecklistNotes(pid, editorId);
-}
-
-// 텍스트와 "+"로 넣은 항목(이니셜+날짜)을 모두 한 번에 지운다.
-function clearNoteEditor(pid, editorId) {
-  const editor = document.getElementById(editorId || 'notesEditor');
-  if (!editor) return;
-  if (!editor.textContent.trim() && !editor.querySelector('.note-entry-header')) return; // 이미 비어있으면 확인창 생략
-  if (!confirm('메모 내용을 모두 지우시겠습니까?\n이 작업은 되돌릴 수 없습니다.')) return;
-  editor.innerHTML = '';
-  saveChecklistNotes(pid, editorId);
-}
-
-function saveChecklistNotes(pid, editorId) {
-  const editor = document.getElementById(editorId || 'notesEditor');
-  if (!editor) return;
-  const { p, isOp } = findAnyProject(pid);
-  if (!p) return;
-  const newVal = editor.innerHTML;
-  if ((p.checklistNotes || '') === newVal) return;
-  p.checklistNotes = newVal;
-  p.updatedAt = new Date().toISOString();
-  if (isOp) saveOpProjects(); else saveProjects();
-  // 다른 곳에 열려 있는 같은 프로젝트의 노트 에디터(사이드패널 ↔ 플로팅 메모)도 동기화
-  ['notesEditor', 'memoModalEditor'].forEach(id => {
-    if (id === (editorId || 'notesEditor')) return;
-    const other = document.getElementById(id);
-    if (other && other.dataset.pid === pid) other.innerHTML = newVal;
-  });
-  const btn = document.querySelector(`.btn-memo[data-memo-for="${pid}"]`);
-  if (btn) btn.classList.toggle('has-memo', !!newVal.trim());
-}
+};
 
 function toggleDesc(uid, btn) {
   const el = document.getElementById('tip_' + uid);
@@ -10546,17 +10684,20 @@ function _newBlankOpProject() {
 
 function addOpInlineRow() {
   const newP = _newBlankOpProject();
+  // Active Projects와 같은 이유 — 필터 때문에 새 행이 안 보이는 일이 없도록 추가할 때 필터를 초기화한다.
+  Object.values(OP_MF_FILTERS).forEach(f => f.selected.clear());
+  _opResourceFilter.clear();
   opProjects.push(newP);
   saveOpProjects('추가', newP.name);
   showOpTaskPage();
   setTimeout(() => {
     const tbody = document.getElementById('opProjectTbody');
     if (!tbody) return;
-    const rows = tbody.querySelectorAll('tr[data-pid]');
-    if (rows.length) {
-      const last = rows[rows.length - 1];
-      last.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      const inp = last.querySelector('input.cell-input');
+    // ON HOLD/deprioritized 행은 아래로 재정렬되므로 "마지막 행"이 아니라 id로 정확히 찾는다
+    const newRow = tbody.querySelector(`tr[data-pid="${newP.id}"]`);
+    if (newRow) {
+      newRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const inp = newRow.querySelector('input.cell-input');
       if (inp) setTimeout(() => inp.focus(), 100);
     }
   }, 50);
@@ -10659,6 +10800,7 @@ function _makeOpRow(p) {
           onblur="saveField('${p.id}','name',this.value)"
           onkeydown="if(event.key==='Enter')this.blur()" />
         <span class="name-badges">${renderNewHoldBadges(p)}</span>
+        <button class="btn-icon" onclick="openCombinedView('${p.id}')" title="통합 보기 — 체크리스트 + Activity Update"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
       </div>
     </td>
     <td><input class="cell-input" value="${escapeHtml(p.customer||'')}"
@@ -10983,6 +11125,7 @@ function showOpTaskPage() {
     !['M','Q','Y'].some(t => (p.boardTypes||[]).includes(t)) &&
     matchesOpStatusPage(p)
   );
+  document.getElementById('opCount').textContent = `${opActiveList.length}개`;
   const rowsHtml = (opActiveList.length
     ? opActiveList.map(_makeOpRow).join('')
     : `<tr class="empty-row"><td colspan="15">등록된 항목이 없습니다. 아래 ＋ 버튼으로 추가하세요.</td></tr>`) + opAddRowTr;
@@ -11709,6 +11852,7 @@ function showFocusPage() {
             onblur="saveField('${p.id}','name',this.value)" onkeydown="if(event.key==='Enter')this.blur()" />
           <button class="btn-side-open" onclick="openSidePanel('${p.id}')" title="체크리스??보기"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
           <button class="btn-icon btn-icon-detail" onclick="showDetail('${p.id}')" title="체크리스트 상세보기"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="12" y2="17"/></svg></button>
+          <button class="btn-icon" onclick="openCombinedView('${p.id}')" title="통합 보기 — 체크리스트 + Activity Update"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
         </div>
       </td>
       <td><input class="cell-input" value="${escapeHtml(p.customer||'')}" placeholder="Customer" onblur="saveField('${p.id}','customer',this.value)" onkeydown="if(event.key==='Enter')this.blur()" /></td>
