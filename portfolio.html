@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portfolio</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{
+  --bg:#f4f4f4; --surface:#ffffff; --surface-2:#f8f8f8;
+  --border:#e0e0e0; --border-subtle:#ebebeb;
+  --text-primary:#161616; --text-secondary:#6f6f6f; --text-muted:#a8a8a8;
+  --accent:#0f62fe; --accent-light:#edf3ff; --accent-hover:#0043ce;
+  --header-bg:#161616; --green:#198038; --red:#da1e28; --amber:#b45309;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.08); --shadow-md:0 2px 8px rgba(0,0,0,.10);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font-family:"Pretendard Variable",Pretendard,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  background:var(--bg); color:var(--text-primary); font-size:14px;
+  display:flex; flex-direction:column; min-height:100vh;
+}
+header{
+  background:var(--header-bg); color:#fff; padding:14px 28px;
+  display:flex; align-items:center; justify-content:space-between; flex:0 0 auto;
+}
+header h1{font-size:17px; font-weight:600; margin:0; letter-spacing:.02em}
+.header-right{display:flex; align-items:center; gap:14px}
+#sync-status{font-size:11px; color:#9fb4ff; min-width:120px; text-align:right}
+.navlink{color:#9fb4ff; font-size:12px; text-decoration:none}
+.navlink:hover{text-decoration:underline}
+.badge{
+  display:flex; align-items:center; gap:7px; cursor:pointer;
+  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18);
+  border-radius:20px; padding:5px 12px; font-size:12px;
+}
+.badge .dot{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:700;color:#fff}
+
+main{flex:1 1 auto; display:flex; flex-direction:column; min-height:0; padding:20px 28px; gap:18px}
+
+/* ── 검색 / 필터 바 ── */
+.search-bar{display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; padding-bottom:16px; border-bottom:1px solid var(--border)}
+.search-box{position:relative; flex:1 1 320px; max-width:520px}
+.search-box input{width:100%; padding:10px 40px 10px 14px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff}
+.search-box input:focus{outline:none; border-color:var(--accent)}
+.search-box .icon{position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); pointer-events:none; font-size:13px}
+.filter-bar{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.filter-label{font-size:13px; color:var(--text-secondary); font-weight:600; margin-right:2px}
+.filter-group{position:relative}
+.filter-btn{display:flex; align-items:center; gap:6px; padding:9px 14px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px; cursor:pointer; color:var(--text-primary)}
+.filter-btn:hover{border-color:var(--accent)}
+.filter-btn.active{border-color:var(--accent); color:var(--accent); background:var(--accent-light)}
+.filter-btn .count{background:var(--accent); color:#fff; border-radius:10px; font-size:10px; padding:1px 6px; line-height:1.4}
+.filter-panel{position:absolute; top:calc(100% + 8px); right:0; background:#fff; border:1px solid var(--border); border-radius:10px; box-shadow:var(--shadow-md); padding:16px 20px; width:max-content; min-width:260px; max-width:min(420px, 92vw); z-index:50; display:none}
+.filter-panel.show{display:block}
+.filter-grid{display:grid; grid-template-columns:repeat(2, minmax(110px, 1fr)); gap:3px 24px}
+@media (max-width: 560px){ .filter-grid{grid-template-columns:1fr} }
+.filter-opt{display:flex; align-items:center; gap:8px; padding:5px 4px; font-size:13px; border-radius:5px; cursor:pointer}
+.filter-opt:hover{background:var(--surface-2)}
+.filter-opt input{margin:0}
+.filter-opt .rm{margin-left:auto; color:var(--text-muted); font-size:11px; cursor:pointer; display:none; padding:0 2px}
+.filter-opt:hover .rm{display:inline}
+.filter-opt .rm:hover{color:var(--red)}
+.filter-add{display:flex; gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle)}
+.filter-add input{flex:1; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12px}
+.filter-add input:focus{outline:none; border-color:var(--accent)}
+.filter-add button{border:none; background:var(--accent); color:#fff; border-radius:6px; padding:6px 12px; font-size:12px; cursor:pointer}
+.filter-add button:hover{background:var(--accent-hover)}
+.filter-empty{color:var(--text-muted); font-size:12px; padding:4px 2px 10px}
+
+/* ── 표 ── */
+.table-section{background:var(--surface); border:1px solid var(--border); border-radius:10px; box-shadow:var(--shadow-sm); flex:1 1 auto; display:flex; flex-direction:column; min-height:0}
+.table-toolbar{display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--border-subtle)}
+.table-toolbar .left{display:flex; gap:8px}
+.table-toolbar .count{font-size:12px; color:var(--text-muted)}
+.btn{border:none; border-radius:6px; padding:7px 14px; font-size:12px; font-weight:600; cursor:pointer; background:var(--accent-light); color:var(--accent)}
+.btn:hover{background:#dde9ff}
+.btn-primary{background:var(--accent); color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.table-wrap{flex:1 1 auto; overflow:auto; padding:0 18px 18px}
+table.pf{border-collapse:collapse; width:100%; min-width:400px}
+table.pf th, table.pf td{border:1px solid var(--border-subtle); padding:0; vertical-align:top}
+table.pf thead th{background:var(--surface-2); position:sticky; top:0; z-index:2}
+.th-wrap{display:flex; align-items:center; gap:4px; padding:2px 4px}
+.th-wrap input{flex:1; border:none; background:transparent; font-size:12.5px; font-weight:700; padding:8px 4px; min-width:70px; font-family:inherit; color:var(--text-primary)}
+.th-wrap input:focus{outline:none; background:#fff}
+.th-wrap input::placeholder{font-weight:400; color:var(--text-muted)}
+.th-del, .row-del{color:var(--text-muted); cursor:pointer; font-size:11px; flex:0 0 auto; visibility:hidden; padding:2px 4px}
+th:hover .th-del, tr:hover .row-del{visibility:visible}
+.th-del:hover, .row-del:hover{color:var(--red)}
+.row-handle-col{width:32px; text-align:center; background:var(--surface-2)}
+td.cell input{width:100%; border:none; background:transparent; padding:9px 11px; font-size:13px; font-family:inherit; color:var(--text-primary)}
+td.cell input:focus{outline:1.5px solid var(--accent); outline-offset:-1.5px; background:#fff}
+.table-empty{color:var(--text-muted); font-size:13px; text-align:center; padding:40px 10px}
+
+/* ── 이니셜 모달 ── */
+.overlay{position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:center; justify-content:center; z-index:999}
+.overlay.show{display:flex}
+.box{background:#fff; border-radius:12px; padding:28px; width:300px; text-align:center; box-shadow:var(--shadow-md)}
+.box h2{margin:0 0 6px; font-size:16px}
+.box p{margin:0 0 18px; font-size:12.5px; color:var(--text-secondary)}
+.box input{width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:6px; font-size:14px; text-align:center; letter-spacing:.06em; text-transform:uppercase}
+.box button{margin-top:16px; width:100%; padding:10px; border:none; border-radius:6px; background:var(--accent); color:#fff; font-weight:700; cursor:pointer; font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📁 Portfolio</h1>
+  <div class="header-right">
+    <a class="navlink" href="workplace.html">← TW Work Place</a>
+    <div id="sync-status"></div>
+    <div class="badge" onclick="openInitialsModal()" title="이니셜 변경">
+      <span class="dot" id="my-dot">?</span>
+      <span id="my-initials-label">이니셜 없음</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="search-bar">
+    <div class="search-box">
+      <input id="search-input" type="text" placeholder="Search by keyword" oninput="renderTable()">
+      <span class="icon">🔍</span>
+    </div>
+    <div class="filter-bar">
+      <span class="filter-label">Filters</span>
+      <div id="filter-groups" style="display:flex; gap:10px"></div>
+    </div>
+  </div>
+
+  <section class="table-section">
+    <div class="table-toolbar">
+      <div class="left">
+        <button class="btn btn-primary" onclick="addRow()">+ 행 추가</button>
+        <button class="btn" onclick="addColumn()">+ 열 추가</button>
+      </div>
+      <span class="count" id="row-count"></span>
+    </div>
+    <div class="table-wrap">
+      <table class="pf" id="pf-table"></table>
+    </div>
+  </section>
+</main>
+
+<div class="overlay" id="initials-overlay">
+  <div class="box">
+    <h2>👋 이니셜을 입력하세요</h2>
+    <p>이 프로젝트의 다른 페이지(TW Project Manager 등)와 같은 이니셜이 쓰입니다.</p>
+    <input id="initials-input" maxlength="4" placeholder="예: SP">
+    <button onclick="saveInitials()">시작하기</button>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+// 0. 공통 식별자 / 유틸
+// ════════════════════════════════════════════════════════════
+const INITIALS_KEY = 'tw_pm_user_initials';   // 다른 페이지와 동일한 키 — 자동으로 이어받는다
+const COLOR_KEY     = 'tw_pm_ucolor';
+const COLOR_OPTIONS = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#f97316','#84cc16','#6366f1','#14b8a6','#e11d48'];
+const LS_KEY = 'tw_portfolio_cache';
+
+let myInitials = (localStorage.getItem(INITIALS_KEY) || '').trim().toUpperCase();
+let myColor = localStorage.getItem(COLOR_KEY) || (() => {
+  const c = COLOR_OPTIONS[Math.floor(Math.random() * COLOR_OPTIONS.length)];
+  localStorage.setItem(COLOR_KEY, c);
+  return c;
+})();
+
+function nowISO() { return new Date().toISOString(); }
+function newId(prefix) { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8); }
+function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ════════════════════════════════════════════════════════════
+// 1. 데이터 모델
+//    columns/rows/filterOptions.* 는 모두 { id: {..., removed, updatedAt} } 형태의
+//    맵이라 mergeObjMap() 하나로 전부(추가/수정/삭제) 동시 편집을 병합할 수 있다.
+//    cells 는 "행id:열id" 를 키로 하는 같은 패턴의 맵.
+// ════════════════════════════════════════════════════════════
+const FACETS = ['type', 'application', 'mode', 'systems'];
+const FACET_LABEL = { type: 'Type', application: 'Application', mode: 'Mode', systems: 'Systems' };
+
+let state = {
+  columns: {},   // id -> { label, order, removed, updatedAt }
+  rows: {},      // id -> { order, removed, updatedAt }
+  cells: {},     // "rowId:colId" -> { value, updatedAt }
+  filterOptions: { type: {}, application: {}, mode: {}, systems: {} }   // id -> { label, order, removed, updatedAt }
+};
+let activeFilters = { type: new Set(), application: new Set(), mode: new Set(), systems: new Set() };
+let openFacet = null;
+
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (s.columns) state.columns = s.columns;
+    if (s.rows) state.rows = s.rows;
+    if (s.cells) state.cells = s.cells;
+    if (s.filterOptions) FACETS.forEach(f => { if (s.filterOptions[f]) state.filterOptions[f] = s.filterOptions[f]; });
+  } catch (e) {}
+}
+function saveLocal() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+// ════════════════════════════════════════════════════════════
+// 2. 팀 공유 (Firebase) — 다른 페이지와 같은 프로젝트(twproject-b2226)를 쓰되
+//    문서 경로는 따로(tw-pm/portfolio) 둬서 기존 데이터를 건드리지 않는다.
+// ════════════════════════════════════════════════════════════
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAUGSm4irR1v7WWTUL_5Ln0s28VYrbaFoU",
+  authDomain: "twproject-b2226.firebaseapp.com",
+  projectId: "twproject-b2226",
+  storageBucket: "twproject-b2226.firebasestorage.app",
+  messagingSenderId: "488013988358",
+  appId: "1:488013988358:web:699a0188672560326cf987"
+};
+const FB_DOC_PATH = 'tw-pm/portfolio';
+const ECHO_MS = 4000;
+let fbDb = null, fbUnsub = null, lastPushAt = 0, lastRemoteAt = '', pushTimer = null;
+
+function setSyncStatus(text, tone) {
+  const el = document.getElementById('sync-status');
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = tone === 'err' ? '#ffab91' : tone === 'warn' ? '#ffe699' : '#9fb4ff';
+}
+function stamp(d) { return (d && d.toDate) ? d.toDate().toISOString() : (d || ''); }
+
+function mergeObjMap(remote, local) {
+  const out = Object.assign({}, local || {});
+  Object.keys(remote || {}).forEach(k => {
+    const r = remote[k], l = out[k];
+    if (r && (!l || (r.updatedAt || '') > (l.updatedAt || ''))) out[k] = r;
+  });
+  return out;
+}
+
+function applyRemoteDoc(d) {
+  if (!d) return;
+  state.columns = mergeObjMap(d.columns, state.columns);
+  state.rows = mergeObjMap(d.rows, state.rows);
+  state.cells = mergeObjMap(d.cells, state.cells);
+  FACETS.forEach(f => { state.filterOptions[f] = mergeObjMap(d.filterOptions && d.filterOptions[f], state.filterOptions[f]); });
+  saveLocal();
+}
+function renderAll() { renderFilterGroups(); renderTable(); }
+
+function initFirebase() {
+  try {
+    if (typeof firebase === 'undefined') return false;
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    fbDb = firebase.firestore();
+    return true;
+  } catch (e) { console.warn('[portfolio] Firebase init 실패:', e); return false; }
+}
+
+function listenFirebase() {
+  if (!fbDb || fbUnsub) return;
+  fbUnsub = fbDb.doc(FB_DOC_PATH).onSnapshot(snap => {
+    if (!snap.exists) return;
+    if (Date.now() - lastPushAt < ECHO_MS) return;
+    const d = snap.data();
+    const at = stamp(d.updatedAt);
+    if (at && lastRemoteAt && at <= lastRemoteAt) return;
+    if (at) lastRemoteAt = at;
+    applyRemoteDoc(d);
+    renderAll();
+    setSyncStatus('🔗 팀원 변경 반영됨', 'ok');
+  }, err => {
+    console.warn('[portfolio] 수신 오류:', err.code, err.message);
+    setSyncStatus('⚠ 연결 끊김 — 로컬에만 저장', 'warn');
+    setTimeout(listenFirebase, 5000);
+  });
+}
+
+async function pushFirebase() {
+  if (!fbDb) return;
+  lastPushAt = Date.now();
+  try {
+    const snap = await fbDb.doc(FB_DOC_PATH).get();
+    if (snap.exists) {
+      const d = snap.data();
+      const at = stamp(d.updatedAt);
+      if (at && (!lastRemoteAt || at > lastRemoteAt)) {
+        lastRemoteAt = at;
+        // 상태만 병합해 두고 화면은 다시 그리지 않는다 — 지금 한창 입력 중인 칸의
+        // 포커스가 날아가지 않게 하기 위해서다. 화면은 다음 listenFirebase 수신 때 맞춰진다.
+        applyRemoteDoc(d);
+      }
+    }
+    lastPushAt = Date.now();
+    await fbDb.doc(FB_DOC_PATH).set({
+      columns: state.columns,
+      rows: state.rows,
+      cells: state.cells,
+      filterOptions: state.filterOptions,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    setSyncStatus('🔗 팀과 공유됨', 'ok');
+  } catch (e) {
+    console.warn('[portfolio] 저장 실패:', e);
+    setSyncStatus('⚠ 저장 실패 — 로컬에는 남아 있음', 'err');
+  }
+}
+function schedulePush() {
+  if (!fbDb) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushFirebase, 500);
+}
+
+function seedDefaults() {
+  // 참고 화면의 Application 분류를 기본값으로 깔아 둔다. Type/Mode/Systems는
+  // 비워 두고 필요할 때 필터 패널 하단 "추가"로 직접 채워 넣으면 된다.
+  const appLabels = ['Semiconductor', 'Polymer', 'Metal and Ceramic', 'Thin Films', 'Life Sciences', 'AFM Exclusive', '2D Materials', 'Surface Engineering', 'Anisotropic Films', 'Photonics', 'Display'];
+  appLabels.forEach((label, i) => {
+    state.filterOptions.application[newId('o')] = { label, order: i, removed: false, updatedAt: nowISO() };
+  });
+}
+
+async function initFirebaseSync() {
+  const ok = initFirebase();
+  if (!ok) { setSyncStatus('오프라인 — 로컬 데이터로 실행 중', 'warn'); return; }
+  setSyncStatus('불러오는 중...', 'warn');
+  try {
+    const snap = await fbDb.doc(FB_DOC_PATH).get();
+    if (snap.exists) {
+      lastRemoteAt = stamp(snap.data().updatedAt);
+      applyRemoteDoc(snap.data());
+      renderAll();
+      setSyncStatus('🔗 팀과 공유됨', 'ok');
+    } else {
+      seedDefaults();
+      saveLocal();
+      renderAll();
+      schedulePush();
+    }
+  } catch (e) {
+    console.warn('[portfolio] 불러오기 실패:', e);
+    setSyncStatus('오프라인 — 로컬 데이터로 실행 중', 'warn');
+  }
+  listenFirebase();
+}
+
+// ════════════════════════════════════════════════════════════
+// 3. 검색 / 필터
+// ════════════════════════════════════════════════════════════
+function facetOptions(f) {
+  return Object.entries(state.filterOptions[f] || {})
+    .filter(([, v]) => v && !v.removed)
+    .sort((a, b) => (a[1].order || 0) - (b[1].order || 0))
+    .map(([id, v]) => ({ id, label: v.label }));
+}
+function renderFilterGroups() {
+  const wrap = document.getElementById('filter-groups');
+  wrap.innerHTML = FACETS.map(f => {
+    const n = activeFilters[f].size;
+    return `<div class="filter-group">
+      <button class="filter-btn${n ? ' active' : ''}" onclick="toggleFacet('${f}')">
+        ${FACET_LABEL[f]}${n ? ` <span class="count">${n}</span>` : ''} ▾
+      </button>
+      <div class="filter-panel${openFacet === f ? ' show' : ''}">
+        ${renderFacetPanelBody(f)}
+      </div>
+    </div>`;
+  }).join('');
+}
+function renderFacetPanelBody(f) {
+  const opts = facetOptions(f);
+  const body = opts.length
+    ? `<div class="filter-grid">${opts.map(o => `
+      <label class="filter-opt">
+        <input type="checkbox" ${activeFilters[f].has(o.label) ? 'checked' : ''} onchange="toggleFilterValue('${f}','${o.id}')">
+        ${escapeHtml(o.label)}
+        <span class="rm" onclick="event.preventDefault();removeFilterOption('${f}','${o.id}')">✕</span>
+      </label>`).join('')}</div>`
+    : `<div class="filter-empty">아직 옵션이 없습니다. 아래에서 추가해 보세요.</div>`;
+  return body + `
+    <div class="filter-add">
+      <input type="text" id="add-opt-${f}" placeholder="옵션 추가..." onkeydown="if(event.key==='Enter'){event.preventDefault();addFilterOption('${f}')}">
+      <button onclick="addFilterOption('${f}')">추가</button>
+    </div>`;
+}
+function toggleFacet(f) {
+  openFacet = (openFacet === f) ? null : f;
+  renderFilterGroups();
+}
+function toggleFilterValue(f, optId) {
+  const opt = state.filterOptions[f][optId];
+  if (!opt) return;
+  if (activeFilters[f].has(opt.label)) activeFilters[f].delete(opt.label); else activeFilters[f].add(opt.label);
+  renderFilterGroups();
+  renderTable();
+}
+function addFilterOption(f) {
+  const input = document.getElementById('add-opt-' + f);
+  const label = (input.value || '').trim();
+  if (!label) return;
+  const id = newId('o');
+  const vals = Object.values(state.filterOptions[f]);
+  const order = vals.length ? Math.max(...vals.map(v => v.order || 0)) + 1 : 0;
+  state.filterOptions[f][id] = { label, order, removed: false, updatedAt: nowISO() };
+  input.value = '';
+  saveLocal();
+  renderFilterGroups();
+  schedulePush();
+}
+function removeFilterOption(f, optId) {
+  const opt = state.filterOptions[f][optId];
+  if (!opt) return;
+  activeFilters[f].delete(opt.label);
+  state.filterOptions[f][optId] = Object.assign({}, opt, { removed: true, updatedAt: nowISO() });
+  saveLocal();
+  renderFilterGroups();
+  renderTable();
+  schedulePush();
+}
+document.addEventListener('click', e => {
+  if (openFacet && !e.target.closest('.filter-group')) {
+    openFacet = null;
+    renderFilterGroups();
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+// 4. 표 — 행/열/헤딩을 모두 사용자가 직접 추가·삭제·입력한다.
+// ════════════════════════════════════════════════════════════
+function visibleColumns() {
+  return Object.entries(state.columns).filter(([, v]) => v && !v.removed)
+    .sort((a, b) => (a[1].order || 0) - (b[1].order || 0)).map(([id]) => id);
+}
+function visibleRows() {
+  return Object.entries(state.rows).filter(([, v]) => v && !v.removed)
+    .sort((a, b) => (a[1].order || 0) - (b[1].order || 0)).map(([id]) => id);
+}
+function rowCellText(rowId, cols) {
+  return cols.map(c => (state.cells[rowId + ':' + c] && state.cells[rowId + ':' + c].value) || '').join(' ').toLowerCase();
+}
+function rowMatchesFilters(rowId, cols) {
+  const q = (document.getElementById('search-input').value || '').toLowerCase().trim();
+  const text = rowCellText(rowId, cols);
+  if (q && !text.includes(q)) return false;
+  for (const f of FACETS) {
+    const active = activeFilters[f];
+    if (!active.size) continue;
+    let ok = false;
+    for (const label of active) { if (text.includes(label.toLowerCase())) { ok = true; break; } }
+    if (!ok) return false;
+  }
+  return true;
+}
+function renderTable() {
+  const cols = visibleColumns();
+  const table = document.getElementById('pf-table');
+  const countEl = document.getElementById('row-count');
+
+  if (!cols.length) {
+    table.innerHTML = `<tbody><tr><td class="table-empty">위 "+ 열 추가" 버튼으로 첫 번째 열을 만들어 보세요.</td></tr></tbody>`;
+    countEl.textContent = '';
+    return;
+  }
+
+  const allRows = visibleRows();
+  const rows = allRows.filter(r => rowMatchesFilters(r, cols));
+
+  const thead = `<thead><tr>
+    <th class="row-handle-col"></th>
+    ${cols.map(cid => {
+      const c = state.columns[cid] || { label: '' };
+      return `<th>
+        <div class="th-wrap">
+          <input value="${escapeHtml(c.label || '')}" placeholder="헤딩 입력" oninput="updateColumnLabel('${cid}', this.value)">
+          <span class="th-del" title="열 삭제" onclick="removeColumn('${cid}')">✕</span>
+        </div>
+      </th>`;
+    }).join('')}
+  </tr></thead>`;
+
+  let bodyHtml;
+  if (!rows.length) {
+    const msg = allRows.length ? '조건에 맞는 행이 없습니다.' : '아직 행이 없습니다. "+ 행 추가"로 추가해 보세요.';
+    bodyHtml = `<tr><td class="table-empty" colspan="${cols.length + 1}">${msg}</td></tr>`;
+  } else {
+    bodyHtml = rows.map(rid => `<tr>
+      <td class="row-handle-col"><span class="row-del" title="행 삭제" onclick="removeRow('${rid}')">✕</span></td>
+      ${cols.map(cid => {
+        const key = rid + ':' + cid;
+        const v = (state.cells[key] && state.cells[key].value) || '';
+        return `<td class="cell"><input value="${escapeHtml(v)}" oninput="updateCell('${rid}','${cid}', this.value)"></td>`;
+      }).join('')}
+    </tr>`).join('');
+  }
+  table.innerHTML = thead + `<tbody>${bodyHtml}</tbody>`;
+  countEl.textContent = allRows.length ? `${rows.length} / ${allRows.length}행` : '';
+}
+
+function addColumn() {
+  const id = newId('c');
+  const vals = Object.values(state.columns);
+  const order = vals.length ? Math.max(...vals.map(v => v.order || 0)) + 1 : 0;
+  state.columns[id] = { label: '', order, removed: false, updatedAt: nowISO() };
+  saveLocal();
+  renderTable();
+  schedulePush();
+  requestAnimationFrame(() => {
+    const inputs = document.querySelectorAll('#pf-table thead .th-wrap input');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  });
+}
+function removeColumn(id) {
+  if (!state.columns[id]) return;
+  state.columns[id] = Object.assign({}, state.columns[id], { removed: true, updatedAt: nowISO() });
+  saveLocal();
+  renderTable();
+  schedulePush();
+}
+function addRow() {
+  const id = newId('r');
+  const vals = Object.values(state.rows);
+  const order = vals.length ? Math.max(...vals.map(v => v.order || 0)) + 1 : 0;
+  state.rows[id] = { order, removed: false, updatedAt: nowISO() };
+  saveLocal();
+  renderTable();
+  schedulePush();
+}
+function removeRow(id) {
+  if (!state.rows[id]) return;
+  state.rows[id] = Object.assign({}, state.rows[id], { removed: true, updatedAt: nowISO() });
+  saveLocal();
+  renderTable();
+  schedulePush();
+}
+function updateColumnLabel(id, value) {
+  if (!state.columns[id]) return;
+  state.columns[id].label = value;
+  state.columns[id].updatedAt = nowISO();
+  saveLocal();
+  schedulePush();
+}
+function updateCell(rowId, colId, value) {
+  state.cells[rowId + ':' + colId] = { value, updatedAt: nowISO() };
+  saveLocal();
+  schedulePush();
+}
+
+// ════════════════════════════════════════════════════════════
+// 5. 이니셜
+// ════════════════════════════════════════════════════════════
+function refreshMyBadge() {
+  document.getElementById('my-initials-label').textContent = myInitials || '이니셜 없음';
+  const dot = document.getElementById('my-dot');
+  dot.textContent = myInitials ? myInitials.slice(0, 2) : '?';
+  dot.style.background = myColor;
+}
+function openInitialsModal() {
+  document.getElementById('initials-input').value = myInitials;
+  document.getElementById('initials-overlay').classList.add('show');
+  document.getElementById('initials-input').focus();
+}
+function saveInitials() {
+  const v = document.getElementById('initials-input').value.trim().toUpperCase().slice(0, 4);
+  if (!v) return;
+  myInitials = v;
+  localStorage.setItem(INITIALS_KEY, v);
+  document.getElementById('initials-overlay').classList.remove('show');
+  refreshMyBadge();
+}
+
+// ════════════════════════════════════════════════════════════
+// 6. 초기화
+// ════════════════════════════════════════════════════════════
+function init() {
+  loadLocal();
+  refreshMyBadge();
+  renderAll();
+  if (!myInitials) openInitialsModal();
+  initFirebaseSync();
+}
+init();
+</script>
+</body>
+</html>

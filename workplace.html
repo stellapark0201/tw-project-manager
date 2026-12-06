@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TW Work Place</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{
+  --bg:#f4f4f4; --surface:#ffffff; --surface-2:#f8f8f8;
+  --border:#e0e0e0; --border-subtle:#ebebeb;
+  --text-primary:#161616; --text-secondary:#6f6f6f; --text-muted:#a8a8a8;
+  --accent:#0f62fe; --accent-light:#edf3ff; --accent-hover:#0043ce;
+  --header-bg:#161616; --green:#198038; --red:#da1e28; --amber:#b45309;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.08); --shadow-md:0 2px 8px rgba(0,0,0,.10);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font-family:"Pretendard Variable",Pretendard,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  background:var(--bg); color:var(--text-primary); font-size:14px;
+  display:flex; flex-direction:column; min-height:100vh;
+}
+header{
+  background:var(--header-bg); color:#fff; padding:14px 28px;
+  display:flex; align-items:center; justify-content:space-between; flex:0 0 auto;
+}
+header h1{font-size:17px; font-weight:600; margin:0; letter-spacing:.02em}
+.header-right{display:flex; align-items:center; gap:14px}
+#sync-status{font-size:11px; color:#9fb4ff; min-width:120px; text-align:right}
+.badge{
+  display:flex; align-items:center; gap:7px; cursor:pointer;
+  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18);
+  border-radius:20px; padding:5px 12px; font-size:12px;
+}
+.badge .dot{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:700;color:#fff}
+
+main{flex:1 1 auto; display:flex; flex-direction:column; min-height:0; padding:20px 28px; gap:18px}
+
+.section{background:var(--surface); border:1px solid var(--border); border-radius:10px; box-shadow:var(--shadow-sm)}
+.section-head{display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--border-subtle)}
+.section-head h2{font-size:14px; font-weight:700; margin:0; display:flex; align-items:center; gap:7px}
+.btn{border:none; border-radius:6px; padding:7px 14px; font-size:12px; font-weight:600; cursor:pointer; background:var(--accent-light); color:var(--accent)}
+.btn:hover{background:#dde9ff}
+.btn-primary{background:var(--accent); color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+
+/* ── 홈 (바로가기) ── */
+#home-section{flex:0 0 auto}
+.home-body{padding:16px 18px}
+.home-grid{display:flex; flex-wrap:wrap; gap:20px}
+.tile{
+  position:relative; width:136px; display:flex; flex-direction:column; align-items:center; gap:9px;
+  text-decoration:none; color:var(--text-primary); padding:20px 10px 16px; border-radius:14px;
+  border:1px solid var(--border-subtle); background:var(--surface-2); transition:background .12s, transform .12s;
+}
+.tile:hover{background:var(--accent-light); transform:translateY(-1px)}
+.tile .icon{font-size:44px; line-height:1}
+.tile .title{font-size:13px; font-weight:600; text-align:center; word-break:keep-all; line-height:1.3; max-width:100%}
+.tile .unpin{
+  position:absolute; top:-7px; right:-7px; width:22px; height:22px; border-radius:50%;
+  background:var(--red); color:#fff; border:2px solid var(--surface); font-size:12px; line-height:1;
+  display:none; align-items:center; justify-content:center; cursor:pointer;
+}
+.tile:hover .unpin{display:flex}
+.home-empty{color:var(--text-muted); font-size:12.5px; padding:6px 2px}
+
+/* ── History(검색/추가) 패널 — 펼치기 전엔 숨김 ── */
+#search-panel{border-top:1px solid var(--border-subtle); padding:14px 18px; display:none}
+#search-panel.show{display:block}
+#search-input{width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:6px; font-size:13px; margin-bottom:10px}
+.search-row{display:flex; align-items:center; justify-content:space-between; padding:8px 10px; border-radius:7px}
+.search-row:hover{background:var(--surface-2)}
+.search-row .label{display:flex; align-items:center; gap:10px; font-size:13px}
+.search-row .label .path{color:var(--text-muted); font-size:11px}
+.search-row .note{color:var(--amber); font-size:10.5px; margin-left:6px}
+.search-empty{color:var(--text-muted); font-size:12.5px; padding:10px 2px}
+
+/* ── 메모(채팅) ── */
+#memo-section{flex:1 1 auto; display:flex; flex-direction:column; min-height:460px}
+.memo-list{flex:1 1 auto; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:12px}
+.memo-empty{color:var(--text-muted); font-size:13px; text-align:center; margin:auto}
+.msg{display:flex; gap:9px; max-width:72%}
+.msg.mine{align-self:flex-end; flex-direction:row-reverse}
+.msg .av{width:30px; height:30px; border-radius:50%; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; font-weight:700}
+.msg .body{display:flex; flex-direction:column; gap:3px}
+.msg.mine .body{align-items:flex-end}
+.msg .meta{font-size:10.5px; color:var(--text-muted); display:flex; gap:6px}
+.msg .bubble{background:var(--surface-2); border:1px solid var(--border-subtle); border-radius:12px; padding:9px 13px; font-size:13px; white-space:pre-wrap; word-break:break-word; line-height:1.45}
+.msg.mine .bubble{background:var(--accent); color:#fff; border-color:var(--accent)}
+
+.memo-input-row{border-top:1px solid var(--border-subtle); padding:14px 18px; display:flex; gap:10px; align-items:flex-end}
+.memo-input-col{flex:1; display:flex; flex-direction:column; gap:6px}
+.confirm-toggle{font-size:11.5px; color:var(--text-secondary); display:flex; align-items:center; gap:5px; cursor:pointer; user-select:none}
+.confirm-toggle input{margin:0}
+#memo-input{flex:1; resize:none; height:52px; padding:10px 13px; border:1px solid var(--border); border-radius:8px; font-size:13px; font-family:inherit}
+#memo-input:focus{outline:none; border-color:var(--accent)}
+
+.confirm-row{display:flex; flex-wrap:wrap; gap:6px; margin-top:2px}
+.confirm-chip{display:flex; align-items:center; gap:4px; font-size:11px; padding:3px 9px; border-radius:12px; border:1px solid var(--border); background:var(--surface-2)}
+.confirm-chip input{margin:0}
+.confirm-chip.checked{background:#e6f4ea; border-color:var(--green); color:var(--green); font-weight:600}
+.msg .meta .msg-del{cursor:pointer; color:var(--text-muted); font-size:11px; margin-left:2px}
+.msg .meta .msg-del:hover{color:var(--red)}
+
+/* ── 이니셜 입력 모달 ── */
+.overlay{position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:center; justify-content:center; z-index:999}
+.overlay.show{display:flex}
+.box{background:#fff; border-radius:12px; padding:28px; width:300px; text-align:center; box-shadow:var(--shadow-md)}
+.box h2{margin:0 0 6px; font-size:16px}
+.box p{margin:0 0 18px; font-size:12.5px; color:var(--text-secondary)}
+.box input{width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:6px; font-size:14px; text-align:center; letter-spacing:.06em; text-transform:uppercase}
+.box button{margin-top:16px; width:100%; padding:10px; border:none; border-radius:6px; background:var(--accent); color:#fff; font-weight:700; cursor:pointer; font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🗂 TW Work Place</h1>
+  <div class="header-right">
+    <div id="sync-status"></div>
+    <div class="badge" onclick="openInitialsModal()" title="이니셜 변경">
+      <span class="dot" id="my-dot">?</span>
+      <span id="my-initials-label">이니셜 없음</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="home-section" class="section">
+    <div class="section-head">
+      <h2>🏠 홈 — 바로가기</h2>
+      <button class="btn" id="history-toggle-btn" onclick="toggleSearch()">🕘 History ▾</button>
+    </div>
+    <div id="search-panel">
+      <input id="search-input" type="text" placeholder="html 이름으로 검색..." oninput="renderSearch()">
+      <div id="search-results"></div>
+    </div>
+    <div class="home-body">
+      <div id="home-grid" class="home-grid"></div>
+    </div>
+  </section>
+
+  <section id="memo-section" class="section">
+    <div class="section-head"><h2>💬 메모</h2></div>
+    <div id="memo-list" class="memo-list"></div>
+    <div class="memo-input-row">
+      <div class="memo-input-col">
+        <label class="confirm-toggle"><input type="checkbox" id="confirm-toggle"> 📋 확인 요청으로 보내기</label>
+        <textarea id="memo-input" placeholder="메모를 입력하세요... (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
+      </div>
+      <button class="btn btn-primary" onclick="sendMemo()">보내기</button>
+    </div>
+  </section>
+</main>
+
+<div class="overlay" id="initials-overlay">
+  <div class="box">
+    <h2>👋 이니셜을 입력하세요</h2>
+    <p>이 프로젝트의 다른 페이지(TW Project Manager 등)와 같은 이니셜이 쓰입니다.</p>
+    <input id="initials-input" maxlength="4" placeholder="예: SP">
+    <button onclick="saveInitials()">시작하기</button>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+// 0. 이 폴더의 html 목록 — file://로 열면 폴더 목록을 읽을 수 없어서
+//    직접 관리한다. 새 html이 생기면 이 배열에 한 줄만 추가하면 된다.
+// ════════════════════════════════════════════════════════════
+const CATALOG = [
+  { path:'index.html',                  title:'TW Project Manager',            icon:'📋' },
+  { path:'activity-update/index.html',  title:'Activity Update',               icon:'📝', note:'로컬 서버 필요' },
+  { path:'tracker/index.html',          title:'TW Team Weekly Focus (Tracker)', icon:'📊', note:'로컬 서버 필요' },
+  { path:'gantt/index.html',            title:'Gantt',                          icon:'📅', note:'로컬 서버 필요' },
+  { path:'spec_comparison.html',        title:'Park Systems AFM 사양 비교표',   icon:'🔬' },
+  { path:'portfolio.html',              title:'Portfolio',                      icon:'📁' },
+];
+const CATALOG_MAP = Object.fromEntries(CATALOG.map(c => [c.path, c]));
+
+const INITIALS_KEY = 'tw_pm_user_initials';   // index.html/store.js와 같은 키 — 자동으로 이어받는다
+const COLOR_KEY     = 'tw_pm_ucolor';
+const COLOR_OPTIONS = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#f97316','#84cc16','#6366f1','#14b8a6','#e11d48'];
+const LS_KEY  = 'tw_workplace_cache';
+const MEMO_MAX = 500;
+
+let myInitials = (localStorage.getItem(INITIALS_KEY) || '').trim().toUpperCase();
+let myColor = localStorage.getItem(COLOR_KEY) || (() => {
+  const c = COLOR_OPTIONS[Math.floor(Math.random() * COLOR_OPTIONS.length)];
+  localStorage.setItem(COLOR_KEY, c);
+  return c;
+})();
+
+let state = { pinned: {}, memos: [], participants: {} };
+// pinned: { [path]: { order:number, removed:bool, updatedAt:iso } }
+// memos : [{ id, text, by, color, at, type?:'confirm', confirms?:{ [initials]:{checked:bool, at:iso} } }]
+// participants: { [initials]: { color, updatedAt:iso } } — 이 페이지를 열어본 사람 목록(확인 요청 체크박스에 쓰임)
+
+function nowISO() { return new Date().toISOString(); }
+function newId(prefix) { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8); }
+function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ════════════════════════════════════════════════════════════
+// 1. 로컬 캐시
+// ════════════════════════════════════════════════════════════
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s.pinned) state.pinned = s.pinned;
+      if (Array.isArray(s.memos)) state.memos = s.memos;
+      if (s.participants) state.participants = s.participants;
+    }
+  } catch (e) {}
+}
+function saveLocal() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+// ════════════════════════════════════════════════════════════
+// 2. 팀 공유 (Firebase) — index.html/store.js/spec_comparison.html과 같은
+//    프로젝트(twproject-b2226)를 쓰되, 문서 경로는 따로(tw-pm/workplace) 둬서
+//    기존 데이터를 건드리지 않는다. pinned는 항목별 updatedAt으로, memos는
+//    id 기준 합집합으로 합쳐서 동시 편집에도 서로의 내용을 잃지 않는다.
+// ════════════════════════════════════════════════════════════
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAUGSm4irR1v7WWTUL_5Ln0s28VYrbaFoU",
+  authDomain: "twproject-b2226.firebaseapp.com",
+  projectId: "twproject-b2226",
+  storageBucket: "twproject-b2226.firebasestorage.app",
+  messagingSenderId: "488013988358",
+  appId: "1:488013988358:web:699a0188672560326cf987"
+};
+const FB_DOC_PATH = 'tw-pm/workplace';
+const ECHO_MS = 4000;
+let fbDb = null, fbUnsub = null, lastPushAt = 0, lastRemoteAt = '', pushTimer = null;
+
+function setSyncStatus(text, tone) {
+  const el = document.getElementById('sync-status');
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = tone === 'err' ? '#ffab91' : tone === 'warn' ? '#ffe699' : '#9fb4ff';
+}
+function stamp(d) { return (d && d.toDate) ? d.toDate().toISOString() : (d || ''); }
+
+function mergeObjMap(remote, local) {
+  const out = Object.assign({}, local || {});
+  Object.keys(remote || {}).forEach(k => {
+    const r = remote[k], l = out[k];
+    if (r && (!l || (r.updatedAt || '') > (l.updatedAt || ''))) out[k] = r;
+  });
+  return out;
+}
+function mergeMemos(remote, local) {
+  const m = new Map();
+  (local || []).forEach(e => { if (e && e.id) m.set(e.id, e); });
+  (remote || []).forEach(e => {
+    if (!e || !e.id) return;
+    const l = m.get(e.id);
+    if (!l) { m.set(e.id, e); return; }
+    // 같은 메모가 양쪽에 있으면 확인 요청의 체크 상태는 합집합으로 합친다(한쪽이 체크하면 계속 체크됨).
+    if (e.confirms || l.confirms) {
+      m.set(e.id, Object.assign({}, l, { confirms: Object.assign({}, e.confirms, l.confirms) }));
+    }
+  });
+  return [...m.values()].sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0));
+}
+
+function applyRemoteDoc(d) {
+  if (!d) return;
+  state.pinned = mergeObjMap(d.pinned, state.pinned);
+  state.participants = mergeObjMap(d.participants, state.participants);
+  state.memos = mergeMemos(d.memos, state.memos).slice(-MEMO_MAX);
+  saveLocal();
+}
+function renderAll() { renderHome(); renderSearch(); renderMemos(); }
+
+function initFirebase() {
+  try {
+    if (typeof firebase === 'undefined') return false;
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    fbDb = firebase.firestore();
+    return true;
+  } catch (e) { console.warn('[workplace] Firebase init 실패:', e); return false; }
+}
+
+function listenFirebase() {
+  if (!fbDb || fbUnsub) return;
+  fbUnsub = fbDb.doc(FB_DOC_PATH).onSnapshot(snap => {
+    if (!snap.exists) return;
+    if (Date.now() - lastPushAt < ECHO_MS) return;
+    const d = snap.data();
+    const at = stamp(d.updatedAt);
+    if (at && lastRemoteAt && at <= lastRemoteAt) return;
+    if (at) lastRemoteAt = at;
+    applyRemoteDoc(d);
+    renderAll();
+    setSyncStatus('🔗 팀원 변경 반영됨', 'ok');
+  }, err => {
+    console.warn('[workplace] 수신 오류:', err.code, err.message);
+    setSyncStatus('⚠ 연결 끊김 — 로컬에만 저장', 'warn');
+    setTimeout(listenFirebase, 5000);
+  });
+}
+
+async function pushFirebase() {
+  if (!fbDb) return;
+  lastPushAt = Date.now();
+  try {
+    const snap = await fbDb.doc(FB_DOC_PATH).get();
+    if (snap.exists) {
+      const d = snap.data();
+      const at = stamp(d.updatedAt);
+      if (at && (!lastRemoteAt || at > lastRemoteAt)) {
+        lastRemoteAt = at;
+        applyRemoteDoc(d);
+        renderAll();
+      }
+    }
+    lastPushAt = Date.now();
+    await fbDb.doc(FB_DOC_PATH).set({
+      pinned: state.pinned,
+      memos: state.memos.slice(-MEMO_MAX),
+      participants: state.participants,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    setSyncStatus('🔗 팀과 공유됨', 'ok');
+  } catch (e) {
+    console.warn('[workplace] 저장 실패:', e);
+    setSyncStatus('⚠ 저장 실패 — 로컬에는 남아 있음', 'err');
+  }
+}
+function schedulePush() {
+  if (!fbDb) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushFirebase, 500);
+}
+
+async function initFirebaseSync() {
+  const ok = initFirebase();
+  if (!ok) { setSyncStatus('오프라인 — 로컬 데이터로 실행 중', 'warn'); return; }
+  setSyncStatus('불러오는 중...', 'warn');
+  try {
+    const snap = await fbDb.doc(FB_DOC_PATH).get();
+    if (snap.exists) {
+      lastRemoteAt = stamp(snap.data().updatedAt);
+      applyRemoteDoc(snap.data());
+      renderAll();
+      setSyncStatus('🔗 팀과 공유됨', 'ok');
+    } else {
+      // 첫 실행 — 카탈로그 전체를 기본 홈 바로가기로 깔아 둔다.
+      CATALOG.forEach((c, i) => { state.pinned[c.path] = { order: i, removed: false, updatedAt: nowISO() }; });
+      saveLocal();
+      renderAll();
+      schedulePush();
+    }
+    registerParticipant();
+  } catch (e) {
+    console.warn('[workplace] 불러오기 실패:', e);
+    setSyncStatus('오프라인 — 로컬 데이터로 실행 중', 'warn');
+  }
+  listenFirebase();
+}
+
+// ════════════════════════════════════════════════════════════
+// 3. 홈 (바로가기)
+// ════════════════════════════════════════════════════════════
+function pinnedList() {
+  return Object.entries(state.pinned)
+    .filter(([, v]) => v && !v.removed)
+    .sort((a, b) => (a[1].order || 0) - (b[1].order || 0))
+    .map(([path]) => path);
+}
+function renderHome() {
+  const grid = document.getElementById('home-grid');
+  const list = pinnedList();
+  if (!list.length) {
+    grid.innerHTML = '<div class="home-empty">우측 상단 "+ 추가 / 검색"으로 바로가기를 추가해 보세요.</div>';
+    return;
+  }
+  grid.innerHTML = list.map(path => {
+    const c = CATALOG_MAP[path] || { title: path, icon: '📄' };
+    return `<a class="tile" href="${escapeHtml(path)}" target="_blank" title="${escapeHtml(c.note || '')}">
+      <span class="unpin" onclick="event.preventDefault();event.stopPropagation();unpin('${escapeHtml(path)}')">✕</span>
+      <span class="icon">${c.icon}</span>
+      <span class="title">${escapeHtml(c.title)}</span>
+    </a>`;
+  }).join('');
+}
+function unpin(path) {
+  const before = state.pinned[path];
+  state.pinned[path] = { order: before ? before.order : 0, removed: true, updatedAt: nowISO() };
+  saveLocal();
+  renderHome();
+  renderSearch();
+  schedulePush();
+}
+function pin(path) {
+  const order = Object.keys(state.pinned).length ? Math.max(...Object.values(state.pinned).map(v => v.order || 0)) + 1 : 0;
+  state.pinned[path] = { order, removed: false, updatedAt: nowISO() };
+  saveLocal();
+  renderHome();
+  renderSearch();
+  schedulePush();
+}
+
+// ════════════════════════════════════════════════════════════
+// 4. 검색 / 추가·삭제
+// ════════════════════════════════════════════════════════════
+function toggleSearch() {
+  const panel = document.getElementById('search-panel');
+  panel.classList.toggle('show');
+  const open = panel.classList.contains('show');
+  document.getElementById('history-toggle-btn').textContent = open ? '🕘 History ▴' : '🕘 History ▾';
+  if (open) {
+    document.getElementById('search-input').value = '';
+    document.getElementById('search-input').focus();
+    renderSearch();
+  }
+}
+function renderSearch() {
+  const q = (document.getElementById('search-input').value || '').toLowerCase().trim();
+  const results = document.getElementById('search-results');
+  const pinned = new Set(pinnedList());
+  const items = CATALOG.filter(c => !q || c.title.toLowerCase().includes(q) || c.path.toLowerCase().includes(q));
+  if (!items.length) { results.innerHTML = '<div class="search-empty">일치하는 html이 없습니다.</div>'; return; }
+  results.innerHTML = items.map(c => {
+    const isPinned = pinned.has(c.path);
+    return `<div class="search-row">
+      <div class="label">
+        <span>${c.icon}</span>
+        <span>${escapeHtml(c.title)}<div class="path">${escapeHtml(c.path)}</div></span>
+        ${c.note ? `<span class="note">${escapeHtml(c.note)}</span>` : ''}
+      </div>
+      <button class="btn ${isPinned ? '' : 'btn-primary'}" onclick="${isPinned ? `unpin('${c.path}')` : `pin('${c.path}')`}">
+        ${isPinned ? '✓ 추가됨 (제거)' : '+ 추가'}
+      </button>
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════════════════════
+// 5. 메모 (채팅)
+// ════════════════════════════════════════════════════════════
+function renderMemos() {
+  const list = document.getElementById('memo-list');
+  if (!state.memos.length) { list.innerHTML = '<div class="memo-empty">아직 메모가 없습니다. 첫 메모를 남겨 보세요.</div>'; return; }
+  const participantInitials = Object.keys(state.participants).sort().length
+    ? Object.keys(state.participants).sort()
+    : (myInitials ? [myInitials] : []);
+  list.innerHTML = state.memos.map(m => {
+    const mine = m.by === myInitials;
+    const time = new Date(m.at).toLocaleString('ko-KR', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' });
+    const confirmRow = m.type === 'confirm' ? `<div class="confirm-row">${participantInitials.map(initials => {
+      const checked = !!(m.confirms && m.confirms[initials] && m.confirms[initials].checked);
+      const canCheck = !checked && initials === myInitials;
+      return `<label class="confirm-chip${checked ? ' checked' : ''}">
+        <input type="checkbox" class="confirm-check" data-id="${escapeHtml(m.id)}" data-initials="${escapeHtml(initials)}" ${checked ? 'checked' : ''} ${canCheck ? '' : 'disabled'}>
+        ${escapeHtml(initials)}
+      </label>`;
+    }).join('')}</div>` : '';
+    const delBtn = mine ? `<span class="msg-del" data-id="${escapeHtml(m.id)}" title="삭제">✕</span>` : '';
+    return `<div class="msg${mine ? ' mine' : ''}">
+      <div class="av" style="background:${escapeHtml(m.color || '#888')}">${escapeHtml((m.by || '?').slice(0,2))}</div>
+      <div class="body">
+        <div class="meta"><b>${escapeHtml(m.by || '?')}</b><span>${time}</span>${delBtn}</div>
+        <div class="bubble">${m.type === 'confirm' ? '📋 ' : ''}${escapeHtml(m.text)}</div>
+        ${confirmRow}
+      </div>
+    </div>`;
+  }).join('');
+  list.scrollTop = list.scrollHeight;
+}
+function sendMemo() {
+  const input = document.getElementById('memo-input');
+  const text = input.value.trim();
+  if (!text) return;
+  if (!myInitials) { openInitialsModal(); return; }
+  const confirmToggle = document.getElementById('confirm-toggle');
+  const isConfirm = !!(confirmToggle && confirmToggle.checked);
+  const memo = { id: newId('m'), text, by: myInitials, color: myColor, at: nowISO() };
+  if (isConfirm) { memo.type = 'confirm'; memo.confirms = {}; }
+  state.memos.push(memo);
+  state.memos = state.memos.slice(-MEMO_MAX);
+  input.value = '';
+  if (confirmToggle) confirmToggle.checked = false;
+  saveLocal();
+  renderMemos();
+  schedulePush();
+}
+function confirmCheck(memoId, initials) {
+  if (!initials || initials !== myInitials) return;
+  const memo = state.memos.find(m => m.id === memoId);
+  if (!memo || memo.type !== 'confirm') return;
+  if (!memo.confirms) memo.confirms = {};
+  if (memo.confirms[initials] && memo.confirms[initials].checked) return;
+  memo.confirms[initials] = { checked: true, at: nowISO() };
+  saveLocal();
+  renderMemos();
+  schedulePush();
+}
+async function deleteMemo(id) {
+  if (!confirm('이 메모를 삭제할까요?')) return;
+  state.memos = state.memos.filter(m => m.id !== id);
+  saveLocal();
+  renderMemos();
+  if (!fbDb) return;
+  try {
+    const snap = await fbDb.doc(FB_DOC_PATH).get();
+    let merged = state.memos;
+    if (snap.exists) {
+      merged = mergeMemos(snap.data().memos, state.memos).filter(m => m.id !== id);
+    }
+    state.memos = merged;
+    saveLocal();
+    renderMemos();
+    lastPushAt = Date.now();
+    await fbDb.doc(FB_DOC_PATH).set({
+      memos: merged,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+  } catch (e) {
+    console.warn('[workplace] 삭제 반영 실패:', e);
+    setSyncStatus('⚠ 삭제 반영 실패 — 다시 시도해 주세요', 'err');
+  }
+}
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('memo-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMemo(); }
+  });
+  const list = document.getElementById('memo-list');
+  list.addEventListener('change', e => {
+    const cb = e.target.closest('.confirm-check');
+    if (cb) confirmCheck(cb.dataset.id, cb.dataset.initials);
+  });
+  list.addEventListener('click', e => {
+    const del = e.target.closest('.msg-del');
+    if (del) deleteMemo(del.dataset.id);
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+// 6. 이니셜
+// ════════════════════════════════════════════════════════════
+function registerParticipant() {
+  if (!myInitials) return;
+  state.participants[myInitials] = { color: myColor, updatedAt: nowISO() };
+  saveLocal();
+  schedulePush();
+}
+function refreshMyBadge() {
+  document.getElementById('my-initials-label').textContent = myInitials || '이니셜 없음';
+  const dot = document.getElementById('my-dot');
+  dot.textContent = myInitials ? myInitials.slice(0, 2) : '?';
+  dot.style.background = myColor;
+}
+function openInitialsModal() {
+  document.getElementById('initials-input').value = myInitials;
+  document.getElementById('initials-overlay').classList.add('show');
+  document.getElementById('initials-input').focus();
+}
+function saveInitials() {
+  const v = document.getElementById('initials-input').value.trim().toUpperCase().slice(0, 4);
+  if (!v) return;
+  myInitials = v;
+  localStorage.setItem(INITIALS_KEY, v);
+  document.getElementById('initials-overlay').classList.remove('show');
+  refreshMyBadge();
+  registerParticipant();
+  renderMemos();
+}
+
+// ════════════════════════════════════════════════════════════
+// 7. 초기화
+// ════════════════════════════════════════════════════════════
+function init() {
+  loadLocal();
+  refreshMyBadge();
+  registerParticipant();
+  renderAll();
+  if (!myInitials) openInitialsModal();
+  initFirebaseSync();
+}
+init();
+</script>
+</body>
+</html>
